@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>秋田の、むかし</title>
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="秋田の、むかし">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+
+<style>
+:root{
+ --accent:#e4573d; --panel:rgba(10,10,12,.72); --panel2:rgba(16,16,20,.88);
+ --line:rgba(255,255,255,.14); --sub:rgba(255,255,255,.62); --faint:rgba(255,255,255,.38);
+}
+*{box-sizing:border-box;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
+ -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{height:100%;background:transparent}
+body{margin:0;color:#fff;overflow:hidden;background:transparent}
+/* カメラ使用時は完全に透明にして背面のプレビューを見せる。
+   黒グラデーションはカメラ不許可・使用不可のフォールバック時だけ */
+body.cam{background:transparent}
+body:not(.cam){background:radial-gradient(120% 90% at 50% 0%,#23262e 0%,#101116 55%,#000 100%)}
+button{font-family:inherit;cursor:pointer;color:#fff}
+
+/* スプラッシュ */
+#splash{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;
+ justify-content:center;gap:16px;background:#000;transition:opacity .5s ease}
+#splash.hide{opacity:0;pointer-events:none;visibility:hidden}
+#splash h1{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+ font-size:30px;letter-spacing:.22em;margin:0;font-weight:600;color:#fff}
+#splash i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block;
+ animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+
+#fade{position:fixed;left:0;right:0;bottom:0;height:36dvh;z-index:1;pointer-events:none;
+ background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.28) 55%,rgba(0,0,0,.62) 100%)}
+.wrap{position:relative;z-index:2;max-width:560px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;
+ padding:calc(8px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
+
+/* 上部：年代・コンパス・設定だけ */
+.top{display:flex;align-items:center;gap:10px}
+.pill{flex:none;border:none;background:none;
+ padding:8px 6px;font-size:17px;font-weight:700;letter-spacing:.06em;
+ text-shadow:0 1px 6px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.6)}
+.pill:active{transform:scale(.96)}
+#gear{flex:none;width:40px;height:40px;border:none;
+ background:none;font-size:19px;line-height:1;
+ text-shadow:0 1px 6px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.6)}
+#gear:active{transform:scale(.94)}
+#compass{position:relative;flex:1;height:26px;overflow:hidden;
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);
+ mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+#strip{position:absolute;top:0;left:0;height:100%;width:2160px;transition:transform .15s linear;will-change:transform}
+.clab{position:absolute;top:4px;width:max-content;transform:translateX(-50%);font-size:13px;
+ font-weight:600;color:rgba(255,255,255,.85);text-shadow:0 1px 4px rgba(0,0,0,.8);white-space:nowrap}
+.clab.sub{font-size:11px;color:var(--faint)}
+.ctick{position:absolute;bottom:1px;width:1px;height:5px;background:rgba(255,255,255,.35);transform:translateX(-.5px)}
+#ccenter{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:2px;height:9px;
+ background:var(--accent);border-radius:2px;z-index:2}
+
+/* 年代ピッカー */
+#erapick{position:absolute;top:calc(58px + env(safe-area-inset-top));left:14px;z-index:20;
+ background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:14px 16px;
+ width:min(300px,calc(100vw - 28px));box-shadow:0 16px 40px rgba(0,0,0,.55);
+ opacity:0;transform:translateY(-8px) scale(.98);pointer-events:none;transition:opacity .22s,transform .22s}
+#erapick.open{opacity:1;transform:none;pointer-events:auto}
+.eras{display:flex;gap:6px;flex-wrap:wrap}
+.eras button{border:1px solid var(--line);background:transparent;border-radius:999px;
+ padding:7px 12px;font-size:14px;font-weight:600;color:var(--sub)}
+.eras button.on{background:var(--accent);border-color:transparent;color:#fff}
+#erapick input[type=range]{width:100%;height:32px;accent-color:var(--accent);margin:8px 0 0}
+
+/* ARエリア */
+#ar{position:relative;flex:1;min-height:140px}
+#markers{position:absolute;inset:0;overflow:hidden}
+#reticle{position:absolute;left:50%;top:44%;width:26px;height:26px;transform:translate(-50%,-50%);
+ border:1.5px solid rgba(255,255,255,.75);border-radius:50%;pointer-events:none;z-index:3;
+ box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+#rdot{position:absolute;left:50%;top:44%;width:4px;height:4px;border-radius:50%;
+ background:var(--accent);transform:translate(-50%,-50%);pointer-events:none;z-index:3}
+.marker{position:absolute;left:0;width:max-content;max-width:160px;text-align:center;cursor:pointer;z-index:2;
+ transition:transform .13s linear,opacity .25s;will-change:transform}
+.marker .tag{display:inline-flex;align-items:center;gap:6px;max-width:160px;
+ background:none;border:none;
+ padding:2px 4px;color:#fff;line-height:1.2;
+ text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.7)}
+.marker .tag::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;
+ background:rgba(255,255,255,.9);box-shadow:0 0 6px rgba(0,0,0,.8)}
+.marker .mn{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.marker .md{display:none;font-size:12px;color:rgba(255,255,255,.9)}
+.marker .stem{display:block;margin:0 auto;width:1px;height:12px;
+ background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,0))}
+.marker.sel .tag{background:none;border:none}
+.marker.sel .tag::before{width:9px;height:9px;background:var(--accent);
+ box-shadow:0 0 12px rgba(228,87,61,.95)}
+.marker.sel .mn{font-weight:800}
+.marker.sel .md{color:var(--accent);font-weight:700}
+.marker.sel .md{display:inline}
+
+/* 下部：枠なし。店名と1行の文字だけを映像の上に浮かべる */
+#card{background:none;border:none;border-radius:0;
+ padding:14px 6px 10px;box-shadow:none;
+ animation:rise .5s cubic-bezier(.22,1,.36,1)}
+@keyframes rise{from{transform:translateY(28px);opacity:0}to{transform:none;opacity:1}}
+#cardbody{animation:fadein .3s ease}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#name{font-size:32px;font-weight:800;line-height:1.25;letter-spacing:.01em;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ text-shadow:0 2px 10px rgba(0,0,0,.85),0 0 3px rgba(0,0,0,.65)}
+#subline{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+#sub{font-size:15px;color:rgba(255,255,255,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.7)}
+#count{margin-left:auto;flex:none;font-size:13px;color:rgba(255,255,255,.55);
+ text-shadow:0 1px 6px rgba(0,0,0,.9)}
+#retry{display:none;margin-top:12px;font-size:16px;font-weight:700;padding:8px 2px;
+ border:none;background:none;color:var(--accent);text-align:left;
+ text-shadow:0 1px 6px rgba(0,0,0,.9)}
+
+/* ヒント */
+#hint{position:absolute;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);
+ z-index:15;background:none;border:none;
+ padding:8px 16px;font-size:13px;color:rgba(255,255,255,.92);white-space:nowrap;
+ text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.7);
+ opacity:0;pointer-events:none;transition:opacity .5s}
+#hint.show{opacity:1}
+
+/* シート（詳細・設定） */
+#backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;opacity:0;
+ pointer-events:none;transition:opacity .3s}
+#backdrop.open{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:50%;bottom:0;z-index:31;width:min(560px,100vw);
+ background:var(--panel2);border-top:1px solid var(--line);border-radius:28px 28px 0 0;
+ padding:10px 24px calc(24px + env(safe-area-inset-bottom));
+ transform:translate(-50%,105%);transition:transform .38s cubic-bezier(.22,1,.36,1);
+ max-height:72dvh;overflow-y:auto;backdrop-filter:blur(16px)}
+.sheet.open{transform:translate(-50%,0)}
+.handle{width:40px;height:4px;border-radius:99px;background:rgba(255,255,255,.35);margin:2px auto 16px}
+#dname{font-size:26px;font-weight:800;line-height:1.3}
+#dsub{font-size:14px;color:var(--accent);font-weight:700;margin-top:4px}
+.drow{margin-top:16px}
+.drow .k{font-size:12px;color:var(--faint);letter-spacing:.12em}
+.drow .v{font-size:16px;line-height:1.6;margin-top:3px}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;
+ border-bottom:1px solid rgba(255,255,255,.08)}
+.setrow:last-child{border-bottom:none}
+.setrow .lab{font-size:16px}
+.seg{display:flex;background:rgba(255,255,255,.09);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:none;background:transparent;color:var(--sub);font-size:15px;font-weight:700;
+ padding:7px 16px;border-radius:999px}
+.seg button.on{background:#fff;color:#000}
+#demo{border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:999px;
+ padding:10px 18px;font-size:15px;font-weight:600}
+.setnote{font-size:12px;color:var(--faint);line-height:1.7;margin-top:14px}
+
+/* 投稿表示トグル（メイン画面） */
+#posttoggle{flex:none;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.28);
+ border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;color:rgba(255,255,255,.55);
+ text-shadow:0 1px 4px rgba(0,0,0,.8)}
+#posttoggle.on{color:#fff;border-color:var(--accent);background:rgba(228,87,61,.32)}
+#posttoggle:active{transform:scale(.95)}
+/* 投稿の目印 */
+#namewrap{display:flex;align-items:center;gap:9px;min-width:0}
+#name{min-width:0}
+.postbadge{display:none;flex:none;font-size:11px;font-weight:700;letter-spacing:.08em;
+ color:#fff;background:var(--accent);border-radius:999px;padding:2px 8px;
+ text-shadow:none}
+.postbadge.show{display:inline-block}
+.marker .mp{display:none;font-size:10px;font-weight:700;color:#fff;background:var(--accent);
+ border-radius:999px;padding:1px 6px;text-shadow:none}
+.marker.ispost .mp{display:inline-block}
+
+/* 設定内の投稿入口・投稿一覧 */
+#postopen{border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:999px;
+ padding:10px 18px;font-size:15px;font-weight:600}
+.postitem{display:flex;align-items:center;gap:10px;padding:11px 0;
+ border-bottom:1px solid rgba(255,255,255,.08)}
+.postitem:last-child{border-bottom:none}
+.postitem .pn{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.postitem .py{flex:none;font-size:12px;color:var(--faint)}
+.postdel{flex:none;border:1px solid var(--line);background:transparent;border-radius:999px;
+ padding:6px 13px;font-size:13px;color:rgba(255,255,255,.8)}
+#postnone{font-size:13px;color:var(--faint);padding:10px 0}
+
+/* 投稿フォーム */
+#postform{max-height:88dvh}
+#postform h2{font-size:20px;margin:0 0 8px;font-weight:800}
+.formnote{font-size:13px;color:var(--sub);line-height:1.7;margin:0 0 6px}
+.frow{margin-top:16px}
+.frow label{display:block;font-size:12px;color:var(--faint);letter-spacing:.12em;margin-bottom:6px}
+.frow input[type=text],.frow select,.frow textarea{width:100%;font-size:16px;color:#fff;
+ background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:14px;
+ padding:12px 14px;outline:none;-webkit-user-select:text;user-select:text;font-family:inherit}
+.frow textarea{min-height:76px;resize:vertical;line-height:1.5}
+.frow select{-webkit-appearance:none;appearance:none}
+.frow select option{color:#000}
+#postloc{font-size:13px;color:var(--sub);margin-top:16px;line-height:1.6}
+#posterr{display:none;margin-top:14px;font-size:14px;font-weight:700;color:#ff8a75;line-height:1.6}
+#postsubmit{width:100%;margin-top:20px;border:none;border-radius:999px;padding:15px;
+ font-size:17px;font-weight:800;background:var(--accent);color:#fff}
+#postsubmit:active{transform:scale(.98)}
+#postdone{display:none;text-align:center;padding:28px 0 12px}
+#postdone p{font-size:17px;line-height:1.8;margin:0 0 20px}
+#postclose{border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:999px;
+ padding:11px 30px;font-size:15px;font-weight:600}
+#ddel{display:none;margin-top:22px;border:1px solid var(--line);background:transparent;
+ border-radius:999px;padding:9px 18px;font-size:14px;color:rgba(255,255,255,.85)}
+
+/* ウェブ版: カメラ映像を背景に */
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;
+ display:none;background:#000}
+body.cam #cam{display:block}
+#startbtn{margin-top:10px;border:1px solid rgba(255,255,255,.4);background:none;
+ border-radius:999px;padding:13px 44px;font-size:17px;font-weight:700;letter-spacing:.14em}
+#startbtn:active{transform:scale(.97)}
+#splash p{margin:0;font-size:13px;color:rgba(255,255,255,.55);letter-spacing:.08em}
+</style></head><body>
+
+<video id="cam" playsinline muted autoplay></video>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p>カメラ・位置・方位の許可を求めます</p></div>
+<div id="fade"></div>
+
+<div class="wrap">
+ <div class="top">
+  <button class="pill" id="yearbtn">1980</button>
+  <div id="compass"><div id="strip"></div><div id="ccenter"></div></div>
+  <button id="posttoggle" aria-pressed="true">投稿</button>
+  <button id="gear" aria-label="設定">⚙</button>
+ </div>
+
+ <div id="ar">
+  <div id="markers"></div>
+  <div id="reticle"></div><div id="rdot"></div>
+ </div>
+
+ <div id="card">
+  <div id="cardbody">
+   <div id="namewrap"><div id="name">探しています…</div><span class="postbadge" id="postbadge">投稿</span></div>
+   <div id="subline"><span id="sub"></span><span id="count"></span></div>
+  </div>
+  <button id="retry">位置情報を許可し直す</button>
+ </div>
+</div>
+
+<div id="erapick">
+ <div class="eras" id="eras"></div>
+ <input type="range" id="yr" min="1960" max="2010" step="5" value="1980">
+</div>
+<div id="hint">スワイプで次へ　·　タップで詳細</div>
+<div id="backdrop"></div>
+
+<div class="sheet" id="detail">
+ <div class="handle"></div>
+ <div id="dname"></div>
+ <div id="dsub"></div>
+ <div id="dbody"></div>
+ <button id="ddel">この投稿を削除</button>
+</div>
+
+<div class="sheet" id="settings">
+ <div class="handle"></div>
+ <div class="setrow"><span class="lab">文字の大きさ</span>
+  <div class="seg"><button id="fs0">小</button><button id="fs1">中</button><button id="fs2">大</button></div>
+ </div>
+ <div class="setrow"><span class="lab">昔の店を教える</span>
+  <button id="postopen">投稿する</button>
+ </div>
+ <div class="setrow"><span class="lab">自宅で試す</span>
+  <button id="demo">広小路にいるつもり</button>
+ </div>
+ <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
+ <div class="setnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。</div>
+</div>
+
+<div class="sheet" id="postform">
+ <div class="handle"></div>
+ <div id="postformbody">
+  <h2>昔の店を教える</h2>
+  <p class="formnote">個人のお宅など、現在住んでいる方が特定できる情報は投稿しないでください。誹謗中傷、わいせつな表現、宣伝・無関係な内容は投稿できません。</p>
+  <div class="frow"><label for="pfname">店・建物の名前（必須）</label>
+   <input type="text" id="pfname" maxlength="40" placeholder="例：○○書店"></div>
+  <div class="frow"><label for="pfcat">業種（必須）</label>
+   <select id="pfcat">
+    <option value="">選んでください</option>
+    <option>飲食・喫茶</option><option>商店・小売</option>
+    <option>大型店・スーパー</option><option>映画館・娯楽</option>
+    <option>学校</option><option>公共施設</option><option>病院</option>
+    <option>ホテル・温泉</option><option>交通・駅</option><option>その他</option>
+   </select></div>
+  <div class="frow"><label for="pfdecade">あった年代（必須）</label>
+   <select id="pfdecade">
+    <option value="">選んでください</option>
+    <option value="1960">1960年代</option><option value="1970">1970年代</option>
+    <option value="1980">1980年代</option><option value="1990">1990年代</option>
+    <option value="2000">2000年代</option><option value="2010">2010年代</option>
+   </select></div>
+  <div class="frow"><label for="pfloc">場所の説明（任意）</label>
+   <input type="text" id="pfloc" maxlength="60" placeholder="例：○○の向かい、交差点の角"></div>
+  <div class="frow"><label for="pfmemo">思い出・補足（任意）</label>
+   <textarea id="pfmemo" maxlength="300" placeholder="どんな店だったか、覚えている範囲で"></textarea></div>
+  <div class="frow"><label>情報の確かさ</label>
+   <div class="seg" style="display:inline-flex">
+    <button id="pfcert0" class="on">自分で通っていた</button>
+    <button id="pfcert1">聞いた話</button>
+   </div></div>
+  <div id="postloc">いまいる場所として登録されます。</div>
+  <div id="posterr"></div>
+  <button id="postsubmit">投稿する</button>
+ </div>
+ <div id="postdone">
+  <p>ありがとうございます。<br>追加しました。</p>
+  <button id="postclose">閉じる</button>
+ </div>
+</div>
+
+<script>
+/* ウェブ版ブリッジ: Android版のネイティブ連携をブラウザAPIで置き換える */
+(function(){
+ var watchId=null, headingSmooth=null, orientOn=false, camOn=false;
+ function lsGet(k,d){ try{var v=localStorage.getItem("mukashi_"+k);return v===null?d:v;}catch(e){return d;} }
+ function lsSet(k,v){ try{localStorage.setItem("mukashi_"+k,v);}catch(e){} }
+
+ function startCamera(){
+  if(camOn||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
+  camOn=true;
+  navigator.mediaDevices.getUserMedia({
+   video:{facingMode:{ideal:"environment"}},audio:false
+  }).then(function(stream){
+   var v=document.getElementById("cam");
+   v.srcObject=stream;
+   var p=v.play(); if(p&&p.catch)p.catch(function(){});
+   if(window.onCamera)window.onCamera(true);
+  }).catch(function(){ camOn=false; if(window.onCamera)window.onCamera(false); });
+ }
+ function startGeo(){
+  if(!navigator.geolocation){
+   if(window.onLocationError)window.onLocationError("unsupported"); return;
+  }
+  if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+  watchId=navigator.geolocation.watchPosition(function(p){
+   if(window.onLocation)window.onLocation(p.coords.latitude,p.coords.longitude,p.coords.accuracy||0);
+  },function(err){
+   if(window.onLocationError)window.onLocationError(String(err&&err.code));
+  },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+ }
+ function onOrient(e){
+  var h=null;
+  if(typeof e.webkitCompassHeading==="number"&&e.webkitCompassHeading>=0){
+   h=e.webkitCompassHeading; /* iOS: 北=0、時計回り */
+  }else if(e.alpha!==null&&e.alpha!==undefined){
+   h=(360-e.alpha)%360;
+   var so=(screen.orientation&&screen.orientation.angle)||window.orientation||0;
+   h=(h+so)%360;
+  }
+  if(h===null||isNaN(h))return;
+  if(headingSmooth===null)headingSmooth=h;
+  else{
+   var d=((h-headingSmooth+540)%360)-180;
+   headingSmooth=(headingSmooth+d*0.35+360)%360;
+  }
+  if(window.onHeading)window.onHeading(headingSmooth);
+ }
+ function startOrient(){
+  if(orientOn)return; orientOn=true;
+  if("ondeviceorientationabsolute" in window)
+   window.addEventListener("deviceorientationabsolute",onOrient,true);
+  window.addEventListener("deviceorientation",onOrient,true);
+ }
+ function startAll(){
+  startCamera(); startGeo(); startOrient();
+  if(window.onStarted)window.onStarted();
+ }
+ window.__mukashiStart=function(){
+  /* iOS Safariは方位センサーの許可をタップ操作の中で求める必要がある */
+  if(typeof DeviceOrientationEvent!=="undefined"&&
+     typeof DeviceOrientationEvent.requestPermission==="function"){
+   DeviceOrientationEvent.requestPermission()
+    .then(function(){startAll();})
+    .catch(function(){startAll();});
+  }else startAll();
+ };
+ window.Android={
+  getData:function(){return "[]";}, /* データは下で読み込む */
+  getSetting:lsGet, setSetting:lsSet,
+  startLocation:function(){startCamera();startGeo();startOrient();},
+  startSensors:function(){startCamera();startOrient();}
+ };
+ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
+  window.addEventListener("load",function(){
+   navigator.serviceWorker.register("sw.js").catch(function(){});
+  });
+ }
+})();
+</script>
+
+<script>
+var DATA=[];
+try{ DATA=JSON.parse(Android.getData()); }catch(e){}
+var yr=1980, fs=1, hintShown=false;
+try{ fs=parseInt(Android.getSetting("fs","1")); if(!(fs>=0&&fs<=2))fs=1;
+     yr=parseInt(Android.getSetting("yr","1980"))||1980;
+     hintShown=Android.getSetting("hint","")=="1"; }catch(e){}
+var posts=[], showPosts=true;
+try{ posts=JSON.parse(Android.getSetting("posts","[]"))||[];
+     showPosts=Android.getSetting("showposts","1")!="0"; }catch(e){ posts=[]; }
+if(!Array.isArray(posts))posts=[];
+function savePosts(){ try{Android.setSetting("posts",JSON.stringify(posts));}catch(e){} }
+var pos=null, heading=null, demo=false, list=[], idx=0, nearest=null;
+var anchorHeading=null, anchorPos=null, openSheet=null;
+var RADIUS=100;
+var DIRS=["北","北東","東","南東","南","南西","西","北西"];
+function $(id){return document.getElementById(id);}
+function rad(d){return d*Math.PI/180;}
+function distM(a,b,c,d){var R=6371000,x=rad(c-a),y=rad(d-b);
+ var h=Math.sin(x/2)*Math.sin(x/2)+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(y/2)*Math.sin(y/2);
+ return 2*R*Math.asin(Math.sqrt(h));}
+function bearing(a,b,c,d){var y=Math.sin(rad(d-b))*Math.cos(rad(c));
+ var x=Math.cos(rad(a))*Math.sin(rad(c))-Math.sin(rad(a))*Math.cos(rad(c))*Math.cos(rad(d-b));
+ return (Math.atan2(y,x)*180/Math.PI+360)%360;}
+function angDiff(a,b){var d=Math.abs(a-b)%360;return d>180?360-d:d;}
+function signedDiff(a,b){return ((a-b+540)%360)-180;}
+function fmtDist(m){return m<1000?(Math.max(10,Math.round(m/10)*10)+"m"):((m/1000).toFixed(1)+"km");}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function curItem(){return list.length?list[idx%list.length]:null;}
+function setCard(key){
+ var el=$("cardbody");
+ if(el.getAttribute("data-k")!==key){el.setAttribute("data-k",key);
+  el.style.animation="none";void el.offsetWidth;el.style.animation="";}
+}
+
+/* コンパス */
+(function(){
+ var html="", labs={0:"北",45:"北東",90:"東",135:"南東",180:"南",225:"南西",270:"西",315:"北西"};
+ for(var rep=0;rep<3;rep++)for(var deg=0;deg<360;deg+=15){
+  var x=(rep*360+deg)*2;
+  html+='<div class="ctick" style="left:'+x+'px"></div>';
+  if(labs[deg])html+='<div class="clab'+(deg%90===0?"":" sub")+'" style="left:'+x+'px">'+labs[deg]+'</div>';
+ }
+ $("strip").innerHTML=html;
+})();
+function updateCompass(){
+ if(heading===null)return;
+ $("strip").style.transform="translateX("+($("compass").clientWidth/2-(heading+360)*2)+"px)";
+}
+
+/* 年代ピッカー */
+(function(){
+ var html="";
+ [1960,1970,1980,1990,2000,2010].forEach(function(y){
+  html+='<button data-y="'+y+'">'+y+'</button>';});
+ $("eras").innerHTML=html;
+ var btns=$("eras").children;
+ for(var i=0;i<btns.length;i++)btns[i].onclick=(function(b){return function(){
+  setYear(+b.getAttribute("data-y"));};})(btns[i]);
+})();
+function setYear(y){
+ yr=y; try{Android.setSetting("yr",String(yr));}catch(e){}
+ rebuild(false);
+}
+$("yearbtn").onclick=function(e){
+ e.stopPropagation();
+ $("erapick").className=$("erapick").className=="open"?"":"open";
+};
+document.addEventListener("click",function(e){
+ if(!$("erapick").contains(e.target))$("erapick").className="";
+});
+$("yr").oninput=function(e){setYear(+e.target.value);};
+function renderEras(){
+ $("yearbtn").textContent=yr;
+ $("yr").value=yr;
+ var btns=$("eras").children;
+ for(var i=0;i<btns.length;i++){
+  var y=+btns[i].getAttribute("data-y");
+  btns[i].className=(yr>=y&&yr<y+10)?"on":"";
+ }
+}
+
+/* シート */
+function showSheet(id){
+ openSheet=id;
+ $("backdrop").className="open";
+ $("detail").className="sheet"+(id=="detail"?" open":"");
+ $("settings").className="sheet"+(id=="settings"?" open":"");
+ $("postform").className="sheet"+(id=="postform"?" open":"");
+}
+function closeSheets(){
+ openSheet=null; $("backdrop").className="";
+ $("detail").className="sheet"; $("settings").className="sheet";
+ $("postform").className="sheet";
+}
+$("backdrop").onclick=closeSheets;
+$("gear").onclick=function(){renderPostList();showSheet("settings");};
+function fillDetail(){
+ var cur=curItem(); if(!cur)return;
+ var d=cur.d, dir=DIRS[Math.round(cur.br/45)%8];
+ $("dname").textContent=d.name;
+ $("dsub").textContent=dir+" "+fmtDist(cur.m)+"　·　"+yr+"年頃"+(d.posted?"　·　投稿":"");
+ var rows=[["業種",d.cat],["場所",d.district+"｜"+d.loc],["時期",d.period]];
+ if(d.current)rows.push(["いまは",d.current]);
+ if(d.notes)rows.push(["備考",d.notes]);
+ if(d.posted){
+  if(d.cert)rows.push(["情報の確かさ",d.cert]);
+  rows.push(["場所の精度","投稿した場所"]);
+ }else{
+  rows.push(["場所の精度",d.prec=="住所"?"住所まで":(d.prec=="町名"?"町名まで（おおよそ）":"地区のおおよそ")]);
+ }
+ $("ddel").style.display=d.posted?"inline-block":"none";
+ $("dbody").innerHTML=rows.map(function(r){
+  return '<div class="drow"><div class="k">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div></div>';
+ }).join("");
+}
+
+function rebuild(keepIdx){
+ list=[]; nearest=null;
+ if(!pos){render();return;}
+ var src=showPosts?DATA.concat(posts):DATA;
+ for(var i=0;i<src.length;i++){var d=src[i];
+  if(d.start<=yr&&yr<=d.end){
+   var m=distM(pos.lat,pos.lon,d.lat,d.lon), br=bearing(pos.lat,pos.lon,d.lat,d.lon);
+   var item={d:d,m:m,br:br,front:(heading!==null&&angDiff(br,heading)<=60)};
+   if(!nearest||m<nearest.m)nearest=item;
+   if(m<=RADIUS)list.push(item);
+  }}
+ list.sort(function(a,b){
+  if(a.front!==b.front)return a.front?-1:1;
+  return a.m-b.m;});
+ if(!keepIdx)idx=0;
+ anchorHeading=heading; anchorPos=pos?{lat:pos.lat,lon:pos.lon}:null;
+ render();
+}
+function renderMarkers(){
+ var box=$("markers"); box.innerHTML="";
+ if(!pos||heading===null)return;
+ var sel=list.length?idx%list.length:-1;
+ var shown=list.slice(0,10);
+ if(sel>=10)shown.push(list[sel]);
+ shown.forEach(function(cur,si){
+  var i=list.indexOf(cur);
+  var el=document.createElement("div");
+  el.className="marker"+(i===sel?" sel":"")+(cur.d.posted?" ispost":"");
+  el.setAttribute("data-br",cur.br);
+  el.setAttribute("data-m",cur.m);
+  var t=Math.max(0,Math.min(1,(Math.log10(cur.m+1)-1)));
+  el.style.top=(74-42*t+(si%4)*4)+"%";
+  el.style.zIndex=String(20-Math.round(t*10)+(i===sel?5:0));
+  el.innerHTML='<span class="tag"><span class="mn"></span><span class="mp">投稿</span><span class="md"></span></span><span class="stem"></span>';
+  el.querySelector(".mn").textContent=cur.d.name;
+  el.querySelector(".md").textContent=fmtDist(cur.m);
+  el.onclick=(function(k){return function(){idx=k;render();};})(i);
+  box.appendChild(el);
+ });
+ positionMarkers();
+}
+function positionMarkers(){
+ if(heading===null)return;
+ var box=$("markers"), els=box.children, w=box.clientWidth;
+ for(var i=0;i<els.length;i++){
+  var el=els[i], br=parseFloat(el.getAttribute("data-br")), m=parseFloat(el.getAttribute("data-m"));
+  var rel=signedDiff(br,heading);
+  var x=(50+rel/60*50)/100*w;
+  x=Math.max(-0.12*w,Math.min(1.12*w,x));
+  var t=Math.max(0,Math.min(1,(Math.log10(m+1)-1)));
+  el.style.transform="translateX("+x+"px) translate(-50%,-100%) scale("+(1.08-0.34*t)+")";
+  var ad=Math.abs(rel);
+  el.style.opacity=ad>78?"0":(ad>60?"0.3":"1");
+  el.style.pointerEvents=ad>78?"none":"auto";
+ }
+}
+function applyFs(){
+ var mult=[0.85,1,1.3][fs];
+ $("name").style.fontSize=(32*mult)+"px";
+ $("sub").style.fontSize=(15*mult)+"px";
+ [0,1,2].forEach(function(k){$("fs"+k).className=(k===fs?"on":"");});
+}
+function render(){
+ renderEras(); applyFs(); updateCompass();
+ if(!pos){renderMarkers();return;}
+ if(!list.length){
+  setCard("none"+yr+(nearest?nearest.d.name:""));
+  $("postbadge").className="postbadge";
+  $("name").textContent="記録なし";
+  $("sub").textContent=nearest?
+   ("一番近いのは"+DIRS[Math.round(nearest.br/45)%8]+"へ"+fmtDist(nearest.m)):"";
+  $("count").textContent="";
+  renderMarkers();return;
+ }
+ var cur=curItem(), d=cur.d;
+ setCard((d.id||d.name)+yr);
+ $("postbadge").className="postbadge"+(d.posted?" show":"");
+ $("name").textContent=d.name;
+ $("sub").textContent=DIRS[Math.round(cur.br/45)%8]+" "+fmtDist(cur.m)+"　·　"+yr+"年頃";
+ $("count").textContent=((idx%list.length)+1)+"/"+list.length;
+ if(openSheet=="detail")fillDetail();
+ renderMarkers();
+ maybeHint();
+}
+function maybeHint(){
+ if(hintShown||!list.length)return;
+ hintShown=true;
+ try{Android.setSetting("hint","1");}catch(e){}
+ setTimeout(function(){
+  $("hint").className="show";
+  setTimeout(function(){$("hint").className="";},3600);
+ },600);
+}
+var splashHidden=false;
+function hideSplash(){
+ if(splashHidden)return; splashHidden=true;
+ var sp=$("splash"); sp.className="hide";
+ /* フェード後に要素自体を取り除き、黒画面が残らないようにする */
+ setTimeout(function(){sp.style.display="none";},600);
+}
+window.onCamera=function(on){document.body.className=on?"cam":"";};
+window.onStarted=function(){};
+window.onLocation=function(lat,lon,acc){
+ if(demo)return;
+ $("retry").style.display="none";
+ var first=!pos; pos={lat:lat,lon:lon};
+ if(first||!anchorPos||distM(anchorPos.lat,anchorPos.lon,lat,lon)>30)rebuild(false);
+};
+window.onHeading=function(h){
+ heading=h; updateCompass(); positionMarkers();
+ if(pos&&anchorHeading!==null&&angDiff(h,anchorHeading)>45)rebuild(false);
+ else if(pos&&anchorHeading===null)rebuild(false);
+};
+window.onLocationError=function(msg){
+ if(demo)return;
+ setCard("denied");
+ $("postbadge").className="postbadge";
+ $("name").textContent="位置が分かりません";
+ $("sub").textContent="設定で位置情報を許可してください";
+ $("count").textContent="";
+ $("retry").style.display="block";
+ hideSplash();
+};
+$("retry").onclick=function(){
+ $("retry").style.display="none";
+ setCard("wait"); $("name").textContent="探しています…"; $("sub").textContent="";
+ Android.startLocation();
+};
+$("demo").onclick=function(){
+ demo=true; closeSheets();
+ $("retry").style.display="none";
+ pos={lat:39.7167,lon:140.1201};
+ Android.startSensors();
+ rebuild(false);
+};
+[0,1,2].forEach(function(k){$("fs"+k).onclick=function(){fs=k;
+ try{Android.setSetting("fs",String(fs));}catch(e){} applyFs();};});
+
+/* 投稿表示トグル */
+function renderToggle(){
+ $("posttoggle").className=showPosts?"on":"";
+ $("posttoggle").setAttribute("aria-pressed",showPosts?"true":"false");
+}
+$("posttoggle").onclick=function(){
+ showPosts=!showPosts;
+ try{Android.setSetting("showposts",showPosts?"1":"0");}catch(e){}
+ renderToggle(); rebuild(false);
+};
+renderToggle();
+
+/* 投稿一覧（設定内）と削除 */
+function renderPostList(){
+ var box=$("postlist"); box.innerHTML="";
+ if(!posts.length){
+  var none=document.createElement("div"); none.id="postnone";
+  none.textContent="まだ投稿はありません。";
+  box.appendChild(none); return;
+ }
+ posts.forEach(function(p){
+  var row=document.createElement("div"); row.className="postitem";
+  var pn=document.createElement("span"); pn.className="pn"; pn.textContent=p.name;
+  var py=document.createElement("span"); py.className="py"; py.textContent=p.period;
+  var del=document.createElement("button"); del.className="postdel"; del.textContent="削除";
+  del.onclick=(function(id){return function(){deletePost(id);};})(p.id);
+  row.appendChild(pn); row.appendChild(py); row.appendChild(del);
+  box.appendChild(row);
+ });
+}
+function deletePost(id){
+ posts=posts.filter(function(p){return p.id!==id;});
+ savePosts(); renderPostList();
+ if(openSheet=="detail")closeSheets();
+ rebuild(false);
+}
+$("ddel").onclick=function(){
+ var cur=curItem();
+ if(cur&&cur.d.posted)deletePost(cur.d.id);
+};
+
+/* 投稿フォーム */
+var pfCert="自分で通っていた";
+$("pfcert0").onclick=function(){pfCert="自分で通っていた";
+ $("pfcert0").className="on"; $("pfcert1").className="";};
+$("pfcert1").onclick=function(){pfCert="聞いた話";
+ $("pfcert1").className="on"; $("pfcert0").className="";};
+function postErr(msg){
+ var e=$("posterr"); e.textContent=msg; e.style.display=msg?"block":"none";
+}
+$("postopen").onclick=function(){
+ $("postformbody").style.display="block";
+ $("postdone").style.display="none";
+ postErr("");
+ $("postloc").textContent=pos?
+  (demo?"「広小路にいるつもり」の場所（木内百貨店前）として登録されます。"
+       :"いまいる場所として登録されます。")
+  :"現在地が取れていないため、いまは投稿できません。位置情報を許可して、場所が表示されてからお試しください。";
+ showSheet("postform");
+ $("postform").scrollTop=0;
+};
+$("postclose").onclick=closeSheets;
+
+/* 禁止事項チェック */
+var NGWORDS=["ちんこ","ちんちん","まんこ","おまんこ","せっくす","えっち","おっぱい",
+ "ぺにす","ばぎな","あなる","ふぇら","くんに","おなにー","ちかん","れいぷ","きんたま",
+ "うんこ","くそやろう","しね","死ね","ころす","殺す","ばかやろう","ばか","あほ",
+ "きちがい","くず","きえろ","消えろ","ぶす","fuck","shit","bitch"];
+function normText(s){
+ return String(s).toLowerCase()
+  .replace(/[ァ-ヶ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0x60);})
+  .replace(/[\s　・.,、。!！?？~〜＊*\-_ー]/g,"");
+}
+function violates(texts){
+ var joined=texts.join(" ");
+ if(/[\w.+-]+@[\w-]+\.[\w.]+/.test(joined))return true;
+ if(/(https?:\/\/|www\.|\.(com|net|org|io)\b)/i.test(joined))return true;
+ if(/0\d{1,4}[-‐-― ]\d{1,4}[-‐-― ]\d{4}/.test(joined))return true;
+ if(/\d{10,11}/.test(joined.replace(/[-‐-― ]/g,"")))return true;
+ var n=normText(joined);
+ for(var i=0;i<NGWORDS.length;i++)if(n.indexOf(normText(NGWORDS[i]))>=0)return true;
+ return false;
+}
+$("postsubmit").onclick=function(){
+ var name=$("pfname").value.trim(), cat=$("pfcat").value,
+     decade=$("pfdecade").value, loc=$("pfloc").value.trim(),
+     memo=$("pfmemo").value.trim();
+ if(!pos){
+  postErr("現在地が取れていないため投稿できません。位置情報を許可して、場所が表示されてからお試しください。");
+  return;
+ }
+ if(name.length<2||!cat||!decade){
+  postErr("名前・業種・年代を入力してください（名前は2文字以上）。");
+  return;
+ }
+ if(violates([name,cat,loc,memo])){
+  postErr("禁止事項に触れる内容が含まれているため投稿できません。内容を見直してください。");
+  return;
+ }
+ var y=parseInt(decade,10);
+ var post={id:"p"+Date.now(),name:name,cat:cat,district:"投稿",
+  loc:loc||"投稿した場所",period:y+"年代",current:"",notes:memo,
+  cert:pfCert,lat:pos.lat,lon:pos.lon,prec:"投稿地点",
+  start:y,end:y+9,posted:true};
+ posts.push(post); savePosts();
+ if(!showPosts){showPosts=true;
+  try{Android.setSetting("showposts","1");}catch(e){} renderToggle();}
+ $("pfname").value=""; $("pfcat").value=""; $("pfdecade").value="";
+ $("pfloc").value=""; $("pfmemo").value=""; postErr("");
+ renderPostList();
+ rebuild(false);
+ for(var i=0;i<list.length;i++)if(list[i].d.id===post.id){idx=i;render();break;}
+ $("postformbody").style.display="none";
+ $("postdone").style.display="block";
+};
+
+/* カード：スワイプで候補、タップで詳細 */
+(function(){
+ var sx=null,sy=null,card=$("card");
+ card.addEventListener("touchstart",function(e){
+  sx=e.touches[0].clientX;sy=e.touches[0].clientY;},{passive:true});
+ card.addEventListener("touchend",function(e){
+  if(sx===null)return;
+  var dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy;
+  sx=null;
+  if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5){
+   if(list.length){idx+=dx<0?1:-1;if(idx<0)idx=list.length-1;render();}
+  }else if(dy<-45&&Math.abs(dy)>Math.abs(dx)*1.5){
+   if(curItem()){fillDetail();showSheet("detail");}
+  }else if(Math.abs(dx)<12&&Math.abs(dy)<12){
+   if(e.target.id!="retry"&&curItem()){fillDetail();showSheet("detail");}
+  }
+ },{passive:true});
+})();
+/* シート：下スワイプで閉じる */
+["detail","settings","postform"].forEach(function(id){
+ var sy=null,el=$(id);
+ el.addEventListener("touchstart",function(e){sy=e.touches[0].clientY;},{passive:true});
+ el.addEventListener("touchend",function(e){
+  if(sy!==null&&el.scrollTop<=0&&e.changedTouches[0].clientY-sy>70)closeSheets();
+  sy=null;},{passive:true});
+});
+window.onresize=function(){updateCompass();positionMarkers();};
+render();
+/* データ読み込み（単体ファイル版では埋め込み済み） */
+if(window.__MUKASHI_DATA__){DATA=window.__MUKASHI_DATA__;rebuild(false);}
+else{
+ fetch("data.json").then(function(r){return r.json();})
+ .then(function(d){DATA=d;rebuild(false);})
+ .catch(function(){
+  setCard("nodata");$("name").textContent="データを読み込めません";
+  $("sub").textContent="通信環境を確認してください";});
+}
+/* iOSの方位許可のため、最初のタップで開始する */
+$("startbtn").onclick=function(){
+ hideSplash();
+ if(window.__mukashiStart)window.__mukashiStart();
+};
+</script></body></html>
