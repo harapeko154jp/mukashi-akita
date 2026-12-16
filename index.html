@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-16-4">
+<meta name="mukashi-version" content="v2026-12-16-5">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -101,6 +101,10 @@ button{font-family:inherit;cursor:pointer;color:#fff}
 .marker.sel .mn{font-weight:800}
 .marker.sel .md{color:var(--accent);font-weight:700}
 .marker.sel .md{display:inline}
+/* ラベルが重なるマーカーはドットだけにして読める形を保つ */
+.marker.dotonly .mn,.marker.dotonly .mp,.marker.dotonly .md{display:none}
+.marker.dotonly .tag{padding:10px}
+.marker.dotonly .stem{height:8px;opacity:.55}
 
 /* 下部：枠なし。店名と1行の文字だけを映像の上に浮かべる */
 #card{background:none;border:none;border-radius:0;
@@ -156,6 +160,16 @@ button{font-family:inherit;cursor:pointer;color:#fff}
 #demo{border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:999px;
  padding:10px 18px;font-size:15px;font-weight:600}
 .setnote{font-size:12px;color:var(--faint);line-height:1.7;margin-top:14px}
+
+/* デモモード中表示と現在地へ戻る導線 */
+#demobar{display:none;align-items:center;justify-content:center;gap:10px;
+ margin-top:2px;font-size:12px;color:rgba(255,255,255,.72);
+ text-shadow:0 1px 6px rgba(0,0,0,.9)}
+#demobar.show{display:flex}
+#demoexit{border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.3);
+ border-radius:999px;padding:5px 13px;font-size:12px;font-weight:700;
+ text-shadow:0 1px 4px rgba(0,0,0,.8)}
+#demoexit:active{transform:scale(.95)}
 
 /* 投稿表示トグル（メイン画面） */
 #posttoggle{flex:none;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.28);
@@ -256,7 +270,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-16-4</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-16-5</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -266,6 +280,7 @@ body.cam #cam{display:block}
   <button id="posttoggle" aria-pressed="true">投稿</button>
   <button id="gear" aria-label="設定">⚙</button>
  </div>
+ <div id="demobar"><span>広小路にいるつもり中</span><button id="demoexit">現在地に戻る</button></div>
 
  <div id="ar">
   <div id="markers"></div>
@@ -308,11 +323,11 @@ body.cam #cam{display:block}
  <div class="setrow"><span class="lab">昔の店を教える</span>
   <button id="postopen">投稿する</button>
  </div>
- <div class="setrow"><span class="lab">自宅で試す</span>
+ <div class="setrow"><span class="lab" id="demolab">自宅で試す</span>
   <button id="demo">広小路にいるつもり</button>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-16-4</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-16-5</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。Google検索のリンクを押したときだけ外部サイトへ接続します。</div>
 </div>
 
@@ -796,20 +811,23 @@ function rebuild(keepIdx){
  anchorHeading=heading; anchorPos=pos?{lat:pos.lat,lon:pos.lon}:null;
  render();
 }
+var lastLayoutHeading=null;
 function renderMarkers(){
  var box=$("markers"); box.innerHTML="";
+ lastLayoutHeading=null;
  if(!pos||heading===null)return;
  var sel=list.length?idx%list.length:-1;
  var shown=list.slice(0,10);
  if(sel>=10)shown.push(list[sel]);
- shown.forEach(function(cur,si){
+ shown.forEach(function(cur){
   var i=list.indexOf(cur);
   var el=document.createElement("div");
   el.className="marker"+(i===sel?" sel":"")+(cur.d.posted?" ispost":"");
   el.setAttribute("data-br",cur.br);
   el.setAttribute("data-m",cur.m);
   var t=Math.max(0,Math.min(1,(Math.log10(cur.m+1)-1)));
-  el.style.top=(74-42*t+(si%4)*4)+"%";
+  el.setAttribute("data-top",String(74-42*t));
+  el.style.top=(74-42*t)+"%";
   el.style.zIndex=String(20-Math.round(t*10)+(i===sel?5:0));
   el.innerHTML='<span class="tag"><span class="mn"></span><span class="mp">投稿</span><span class="md"></span></span><span class="stem"></span>';
   el.querySelector(".mn").textContent=cur.d.name;
@@ -817,10 +835,63 @@ function renderMarkers(){
   el.onclick=(function(k){return function(){idx=k;render();};})(i);
   box.appendChild(el);
  });
+ layoutMarkers();
  positionMarkers();
+}
+/* ラベルの重なり回避: 選択中と中央に近いものを優先して店名を出し、
+   同じ縦レーンで横に重なるものは別レーンへずらす。
+   それでも入らないものはドットだけにする（件数まとめはしない） */
+function layoutMarkers(){
+ var box=$("markers"), els=box.children, w=box.clientWidth||360;
+ if(!els.length||heading===null)return;
+ var pxPerDeg=w/120; /* 横120度で画面幅いっぱい */
+ var items=[];
+ for(var i=0;i<els.length;i++){
+  var el=els[i], m=parseFloat(el.getAttribute("data-m"));
+  var t=Math.max(0,Math.min(1,(Math.log10(m+1)-1)));
+  var scale=1.08-0.34*t;
+  var name=el.querySelector(".mn").textContent;
+  var est=(name.length*13.5+34+(el.classList.contains("ispost")?36:0)
+           +(el.classList.contains("sel")?48:0))*scale;
+  items.push({el:el,br:parseFloat(el.getAttribute("data-br")),m:m,
+   sel:el.classList.contains("sel"),w:Math.min(est,170*scale),
+   baseTop:parseFloat(el.getAttribute("data-top"))});
+ }
+ var order=items.slice().sort(function(a,b){
+  if(a.sel!==b.sel)return a.sel?-1:1;
+  var da=angDiff(a.br,heading), db=angDiff(b.br,heading);
+  if(Math.abs(da-db)>4)return da-db;
+  return a.m-b.m;
+ });
+ var lanes=[[],[],[],[]], labeled=0, dots=0;
+ order.forEach(function(it){
+  var lane=-1;
+  if(it.sel||labeled<7){
+   for(var L=0;L<4&&lane<0;L++){
+    var ok=true;
+    for(var j=0;j<lanes[L].length;j++){
+     var o=lanes[L][j];
+     var sep=Math.abs(signedDiff(it.br,o.br))*pxPerDeg;
+     if(sep<(it.w+o.w)/2+12){ok=false;break;}
+    }
+    if(ok)lane=L;
+   }
+  }
+  if(lane>=0){
+   lanes[lane].push(it); labeled++;
+   it.el.classList.remove("dotonly");
+  }else{
+   lane=dots%4; dots++;
+   it.el.classList.add("dotonly");
+  }
+  var top=Math.max(9,Math.min(80,it.baseTop-lane*6.5));
+  it.el.style.top=top+"%";
+ });
+ lastLayoutHeading=heading;
 }
 function positionMarkers(){
  if(heading===null)return;
+ if(lastLayoutHeading!==null&&angDiff(heading,lastLayoutHeading)>25)layoutMarkers();
  var box=$("markers"), els=box.children, w=box.clientWidth;
  for(var i=0;i<els.length;i++){
   var el=els[i], br=parseFloat(el.getAttribute("data-br")), m=parseFloat(el.getAttribute("data-m"));
@@ -906,13 +977,34 @@ $("retry").onclick=function(){
  setCard("wait"); $("name").textContent="探しています…"; $("sub").textContent="";
  Android.startLocation();
 };
-$("demo").onclick=function(){
+/* デモモード（仮現在地）の開始と解除 */
+function setDemoUI(){
+ $("demobar").className=demo?"show":"";
+ $("demo").textContent=demo?"現在地に戻る":"広小路にいるつもり";
+ $("demolab").textContent=demo?"広小路にいるつもり中":"自宅で試す";
+}
+function enterDemo(){
  demo=true; closeSheets();
  $("failbtns").className="";
  pos={lat:39.7167,lon:140.1201};
+ setDemoUI();
  Android.startSensors();
  rebuild(false);
-};
+}
+function exitDemo(){
+ demo=false; closeSheets();
+ setDemoUI();
+ pos=null; list=[]; nearest=null; anchorPos=null;
+ setCard("wait");
+ $("postbadge").className="postbadge";
+ $("name").textContent="探しています…";
+ $("sub").textContent="現在地を取得しています";
+ $("count").textContent="";
+ renderMarkers();
+ Android.startLocation();
+}
+$("demo").onclick=function(){ if(demo)exitDemo(); else enterDemo(); };
+$("demoexit").onclick=exitDemo;
 [0,1,2].forEach(function(k){$("fs"+k).onclick=function(){fs=k;
  try{Android.setSetting("fs",String(fs));}catch(e){} applyFs();};});
 
@@ -1066,7 +1158,8 @@ $("postsubmit").onclick=function(){
   if(sy!==null&&el.scrollTop<=0&&e.changedTouches[0].clientY-sy>70)closeSheets();
   sy=null;},{passive:true});
 });
-window.onresize=function(){updateCompass();positionMarkers();};
+window.onresize=function(){updateCompass();layoutMarkers();positionMarkers();};
+setDemoUI();
 render();
 /* データ読み込み（単体ファイル版では埋め込み済み） */
 if(window.__MUKASHI_DATA__){DATA=window.__MUKASHI_DATA__;rebuild(false);}
@@ -1084,11 +1177,5 @@ $("startbtn").onclick=function(){
  else hideSplash();
 };
 /* 位置が取れなくても試せる導線 */
-$("demofail").onclick=function(){
- demo=true; closeSheets();
- $("failbtns").className="";
- pos={lat:39.7167,lon:140.1201};
- Android.startSensors();
- rebuild(false);
-};
+$("demofail").onclick=function(){enterDemo();};
 </script></body></html>
