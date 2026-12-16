@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-16-5">
+<meta name="mukashi-version" content="v2026-12-16-6">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -270,7 +270,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-16-5</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-16-6</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -327,7 +327,7 @@ body.cam #cam{display:block}
   <button id="demo">広小路にいるつもり</button>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-16-5</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-16-6</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。Google検索のリンクを押したときだけ外部サイトへ接続します。</div>
 </div>
 
@@ -756,7 +756,7 @@ $("gear").onclick=function(){renderPostList();showSheet("settings");};
 /* Google検索リンク: 画像や詳細は載せず、検索へ飛ばすだけにする */
 var MUNIS=["秋田市","能代市","横手市","大館市","男鹿市","湯沢市","鹿角市","由利本荘市",
  "潟上市","大仙市","北秋田市","仙北市","にかほ市","小坂町","上小阿仁村","藤里町",
- "三種町","八峰町","五城目町","八郎潟町","井川町","大潟村","美郷町","羽後町","東成瀬村"];
+ "三種町","八峰町","函館市","五城目町","八郎潟町","井川町","大潟村","美郷町","羽後町","東成瀬村"];
 function muniOf(d){
  if(d.posted){
   var t=(d.loc||"")+" "+(d.district||"");
