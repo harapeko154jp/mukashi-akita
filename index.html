@@ -2,6 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
+<meta name="mukashi-version" content="v2026-12-16-3">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -226,11 +227,29 @@ body.cam #cam{display:block}
 #weberr button{margin-top:9px;border:1px solid rgba(255,255,255,.4);background:none;
  border-radius:999px;padding:8px 20px;font-size:14px;font-weight:700}
 #diag{font-size:13px;line-height:1.8;color:rgba(255,255,255,.78)}
+
+/* ウェブ版v3: ボタンが確実に押せるようにする */
+#card{position:relative;z-index:5}
+#markers{pointer-events:none}
+.marker{pointer-events:auto}
+.sheet{visibility:hidden;transition:transform .38s cubic-bezier(.22,1,.36,1),visibility 0s .38s}
+.sheet.open{visibility:visible;transition:transform .38s cubic-bezier(.22,1,.36,1)}
+#failbtns{display:none;gap:18px;flex-wrap:wrap;align-items:center;margin-top:6px}
+#failbtns.show{display:flex}
+#retry,#demofail{display:none;min-height:52px;padding:14px 10px 14px 2px;
+ font-size:17px;font-weight:700;border:none;background:none;color:var(--accent);
+ text-align:left;position:relative;z-index:6;
+ text-shadow:0 1px 6px rgba(0,0,0,.9);touch-action:manipulation}
+#demofail{color:#fff}
+#failbtns.show #retry,#failbtns.show #demofail{display:block}
+#weberr button{min-height:48px;padding:12px 22px;touch-action:manipulation}
+#startmsg{min-height:20px}
+#ver{font-size:11px;color:rgba(255,255,255,.35);letter-spacing:.1em}
 </style></head><body>
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p>カメラ・位置・方位の許可を求めます</p></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-16-3</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -251,7 +270,7 @@ body.cam #cam{display:block}
    <div id="namewrap"><div id="name">探しています…</div><span class="postbadge" id="postbadge">投稿</span></div>
    <div id="subline"><span id="sub"></span><span id="count"></span></div>
   </div>
-  <button id="retry">位置情報を許可し直す</button>
+  <div id="failbtns"><button id="retry">位置情報を許可し直す</button><button id="demofail">広小路にいるつもりで試す</button></div>
  </div>
 </div>
 
@@ -282,7 +301,7 @@ body.cam #cam{display:block}
   <button id="demo">広小路にいるつもり</button>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断）</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-16-3</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。</div>
 </div>
 
@@ -329,9 +348,11 @@ body.cam #cam{display:block}
 
 <script>
 /* ウェブ版ブリッジ: Android版のネイティブ連携をブラウザAPIで置き換える
-   iOS対策: カメラ・位置・方位の許可は、タップ操作の中で同時に求める。
-   方位許可の完了を待ってから他を求めると、iOSではタップの効力が切れて
-   カメラ・位置の許可が通らないことがあるため。 */
+   iOS対策(v3): 許可ダイアログを同時に複数出さない。
+   1回目のタップでカメラ→位置の順に1つずつ聞き、方位は
+   2回目のタップの中で requestPermission() を呼ぶ（方位だけは
+   タップ操作の中で呼ぶ必要があるため）。設定が「確認」の人は
+   開くたびに聞かれるが、聞かれたら許可→表示、と自然に流れる。 */
 (function(){
  var watchId=null, headingSmooth=null, orientOn=false;
  var camState="未開始", geoState="未開始", orientState="未開始";
@@ -357,19 +378,20 @@ body.cam #cam{display:block}
  function setOrient(s){orientState=s;diag();}
 
  /* ---- カメラ: 制約を段階的に緩めて再試行 ---- */
- function startCamera(){
+ function startCamera(done){
   var v=document.getElementById("cam");
-  if(camStream&&v&&v.videoWidth>0&&!v.paused)return;
-  if(camBusy)return;
+  done=done||function(){};
+  if(camStream&&v&&v.videoWidth>0&&!v.paused){done(true);return;}
+  if(camBusy){done(false);return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
    setCam("使えません","このブラウザではカメラが使えません。Safariで開いているか確認してください。");
    if(window.onCamera)window.onCamera(false);
-   return;
+   done(false); return;
   }
   camBusy=true; setCam("要求中");
+  /* 許可ダイアログを繰り返し出さないよう、再試行は制約エラー時だけ1回 */
   var attempts=[
    {video:{facingMode:{ideal:"environment"}},audio:false},
-   {video:{facingMode:"environment"},audio:false},
    {video:true,audio:false}
   ];
   function tryCam(i){
@@ -384,6 +406,7 @@ body.cam #cam{display:block}
      if(shown)return; shown=true;
      setCam("表示中");
      if(window.onCamera)window.onCamera(true);
+     done(true);
     }
     v.onplaying=show;
     v.onloadedmetadata=function(){
@@ -395,21 +418,22 @@ body.cam #cam{display:block}
     var p2=v.play(); if(p2&&p2.catch)p2.catch(function(){});
     setTimeout(function(){
      if(!shown&&v.videoWidth>0)show();
-     else if(!shown)setCam("映像が来ていません",
+     else if(!shown){setCam("映像が来ていません",
       "カメラは許可されましたが映像が表示されません。「もう一度試す」を押してください。");
+      done(false);}
     },3000);
    }).catch(function(e){
     var name=(e&&e.name)||"Error";
-    var retryable=(name==="OverconstrainedError"||name==="NotFoundError"||
-                   name==="NotReadableError"||name==="AbortError");
+    var retryable=(name==="OverconstrainedError"||name==="NotFoundError");
     if(retryable&&i<attempts.length-1){tryCam(i+1);return;}
     camBusy=false;
     var hint=(name==="NotAllowedError")
-     ?"カメラが許可されていません。iPhoneの「設定」→「Safari」→「カメラ」を許可にして、もう一度試してください。"+
+     ?"カメラが許可されていません。アドレスバーの左のメニュー→「Webサイトの設定」→「カメラ」を「確認」か「許可」にして、もう一度試してください。"+
        (standalone()?"（ホーム画面版とSafari版で許可は別です）":"")
      :"カメラを使えませんでした（"+name+"）。「もう一度試す」を押してください。";
     setCam("失敗（"+name+"）",hint);
     if(window.onCamera)window.onCamera(false);
+    done(false);
    });
   }
   tryCam(0);
@@ -420,15 +444,17 @@ body.cam #cam{display:block}
   var code=err&&err.code;
   if(code===1){
    setGeo("拒否されています",
-    "位置情報が許可されていません。iPhoneの「設定」→「プライバシーとセキュリティ」→"+
-    "「位置情報サービス」でSafariサイトを許可し、「設定」→「Safari」→「位置情報」も"+
-    "確認してください。"+(standalone()?"ホーム画面版とSafari版で許可は別々に必要です。":"")+
+    "位置情報が許可されていません。アドレスバーの左のメニュー→「Webサイトの設定」→"+
+    "「位置情報」を「確認」か「許可」にしてください。あわせてiPhoneの「設定」→"+
+    "「プライバシーとセキュリティ」→「位置情報サービス」→「SafariのWebサイト」が"+
+    "「このAppの使用中のみ許可」か「次回確認」になっているか確認してください。"+
+    (standalone()?"ホーム画面版とSafari版で許可は別々に必要です。":"")+
     "直したら「もう一度試す」を押してください。");
   }else if(code===2){
    setGeo("取得できません",
     "位置を取得できませんでした。屋外や窓際で「もう一度試す」を押してください。");
   }else if(code===3){
-   if(!geoLowTried){geoLowTried=true;startGeo(true);return;}
+   if(!geoLowTried){geoLowTried=true;startGeo(true,geoFirstCb);geoFirstCb=null;return;}
    setGeo("時間切れ",
     "位置の取得に時間がかかっています。「もう一度試す」を押してください。");
   }else{
@@ -440,18 +466,26 @@ body.cam #cam{display:block}
   geoGot=true; setGeo("取得中");
   if(window.onLocation)window.onLocation(p.coords.latitude,p.coords.longitude,p.coords.accuracy||0);
  }
- function startGeo(low){
+ var geoFirstCb=null;
+ function startGeo(low,firstCb){
   if(!navigator.geolocation){
    setGeo("使えません","このブラウザでは位置情報が使えません。Safariで開いているか確認してください。");
    if(window.onLocationError)window.onLocationError("unsupported");
+   if(firstCb)firstCb(false);
    return;
   }
   if(!geoGot)setGeo("要求中");
-  var opts={enableHighAccuracy:!low,maximumAge:5000,timeout:low?30000:15000};
-  navigator.geolocation.getCurrentPosition(geoOk,geoFail,opts);
+  geoFirstCb=firstCb||null;
+  /* getCurrentPositionとwatchPositionの二重呼び出しはしない（許可の競合回避）。
+     watchPosition一本で、最初の結果が来たら次へ進む */
+  var opts={enableHighAccuracy:!low,maximumAge:0,timeout:low?30000:20000};
   if(watchId!==null)navigator.geolocation.clearWatch(watchId);
-  watchId=navigator.geolocation.watchPosition(geoOk,function(err){
+  watchId=navigator.geolocation.watchPosition(function(p){
+   geoOk(p);
+   if(geoFirstCb){var cb=geoFirstCb;geoFirstCb=null;cb(true);}
+  },function(err){
    if(!geoGot)geoFail(err);
+   if(geoFirstCb){var cb=geoFirstCb;geoFirstCb=null;cb(false);}
   },opts);
  }
 
@@ -491,32 +525,106 @@ body.cam #cam{display:block}
   }else{setOrient("許可済み");startOrient();}
  }
 
- /* タップの中で全部同時に求める（どれか失敗しても他は止めない） */
- window.__mukashiStart=function(){
-  startCamera();
-  startGeo(false);
-  requestOrient();
+ function needsOrientPerm(){
+  return typeof DeviceOrientationEvent!=="undefined"&&
+   typeof DeviceOrientationEvent.requestPermission==="function";
+ }
+ function finishStart(){
+  if(window.__mukashiHideSplash)window.__mukashiHideSplash();
   if(window.onStarted)window.onStarted();
+ }
+ /* 1回目のタップ: カメラ→位置を1つずつ。終わったら方位のタップへ */
+ window.__mukashiStart=function(){
+  var btn=document.getElementById("startbtn");
+  var msg=document.getElementById("startmsg");
+  if(btn){btn.disabled=true;btn.textContent="許可を確認中…";}
+  if(msg)msg.textContent="カメラの許可を求めます";
+  startCamera(function(){
+   if(msg)msg.textContent="位置情報の許可を求めます";
+   var advanced=false;
+   function next(){
+    if(advanced)return; advanced=true;
+    if(needsOrientPerm()&&orientState!=="受信中"){
+     if(msg)msg.textContent="最後に、方位（向き）の許可を求めます";
+     if(btn){
+      btn.disabled=false; btn.textContent="方位を許可してはじめる";
+      btn.onclick=function(){
+       /* このタップの中で直接呼ぶことが必須 */
+       requestOrient();
+       finishStart();
+      };
+     }
+    }else{
+     requestOrient();
+     finishStart();
+    }
+   }
+   startGeo(false,next);
+   /* 位置の結果が来なくても先へ進める（watchは続く） */
+   setTimeout(next,15000);
+  });
  };
  window.Android={
   getData:function(){return "[]";},
   getSetting:lsGet, setSetting:lsSet,
-  startLocation:function(){startCamera();startGeo(false);requestOrient();},
-  startSensors:function(){startCamera();requestOrient();}
+  /* 再試行ボタン: このタップの中で方位を求め、終わってからカメラ・位置 */
+  startLocation:function(){
+   geoLowTried=false;
+   if(needsOrientPerm()&&orientState!=="受信中"){
+    setOrient("要求中");
+    DeviceOrientationEvent.requestPermission().then(function(r){
+     setOrient(r==="granted"?"許可済み":"拒否されています");startOrient();
+     startCamera(function(){startGeo(false);});
+    }).catch(function(){setOrient("失敗");startOrient();
+     startCamera(function(){startGeo(false);});});
+   }else{
+    requestOrient();
+    startCamera(function(){startGeo(false);});
+   }
+  },
+  startSensors:function(){
+   if(needsOrientPerm()&&orientState!=="受信中"){
+    setOrient("要求中");
+    DeviceOrientationEvent.requestPermission().then(function(r){
+     setOrient(r==="granted"?"許可済み":"拒否されています");startOrient();
+     startCamera();
+    }).catch(function(){setOrient("失敗");startOrient();startCamera();});
+   }else{requestOrient();startCamera();}
+  }
  };
  document.addEventListener("DOMContentLoaded",function(){
   var b=document.getElementById("weberrretry");
   if(b)b.onclick=function(){
    geoLowTried=false;
-   if(camErr)startCamera();
-   if(geoErr)startGeo(false);
+   var needCam=!!camErr, needGeo=!!geoErr;
+   if(needCam)startCamera(function(){if(needGeo)startGeo(false);});
+   else if(needGeo)startGeo(false);
    diag();
   };
   diag();
  });
  if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
+  var hadController=!!navigator.serviceWorker.controller;
+  var reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",function(){
+   /* 新しい版に切り替わったら一度だけ開き直して確実に反映する */
+   if(hadController&&!reloaded){
+    reloaded=true;
+    try{
+     if(sessionStorage.getItem("mukashi_sw_reload")==="1")return;
+     sessionStorage.setItem("mukashi_sw_reload","1");
+    }catch(e){}
+    location.reload();
+   }
+  });
   window.addEventListener("load",function(){
-   navigator.serviceWorker.register("sw.js").catch(function(){});
+   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
+    .then(function(reg){
+     reg.update().catch(function(){});
+     document.addEventListener("visibilitychange",function(){
+      if(!document.hidden)reg.update().catch(function(){});
+     });
+    }).catch(function(){});
   });
  }
 })();
@@ -743,7 +851,7 @@ window.onCamera=function(on){document.body.className=on?"cam":"";};
 window.onStarted=function(){};
 window.onLocation=function(lat,lon,acc){
  if(demo)return;
- $("retry").style.display="none";
+ $("failbtns").className="";
  var first=!pos; pos={lat:lat,lon:lon};
  if(first||!anchorPos||distM(anchorPos.lat,anchorPos.lon,lat,lon)>30)rebuild(false);
 };
@@ -759,17 +867,17 @@ window.onLocationError=function(msg){
  $("name").textContent="位置が分かりません";
  $("sub").textContent="設定で位置情報を許可してください";
  $("count").textContent="";
- $("retry").style.display="block";
+ $("failbtns").className="show";
  hideSplash();
 };
 $("retry").onclick=function(){
- $("retry").style.display="none";
+ $("failbtns").className="";
  setCard("wait"); $("name").textContent="探しています…"; $("sub").textContent="";
  Android.startLocation();
 };
 $("demo").onclick=function(){
  demo=true; closeSheets();
- $("retry").style.display="none";
+ $("failbtns").className="";
  pos={lat:39.7167,lon:140.1201};
  Android.startSensors();
  rebuild(false);
@@ -907,7 +1015,7 @@ $("postsubmit").onclick=function(){
   }else if(dy<-45&&Math.abs(dy)>Math.abs(dx)*1.5){
    if(curItem()){fillDetail();showSheet("detail");}
   }else if(Math.abs(dx)<12&&Math.abs(dy)<12){
-   if(e.target.id!="retry"&&curItem()){fillDetail();showSheet("detail");}
+   if(e.target.id!="retry"&&e.target.id!="demofail"&&curItem()){fillDetail();showSheet("detail");}
   }
  },{passive:true});
 })();
@@ -930,9 +1038,18 @@ else{
   setCard("nodata");$("name").textContent="データを読み込めません";
   $("sub").textContent="通信環境を確認してください";});
 }
-/* iOSの方位許可のため、最初のタップで開始する */
+/* 許可は1つずつ順に聞く。スプラッシュは全部終わってから消す */
+window.__mukashiHideSplash=hideSplash;
 $("startbtn").onclick=function(){
- hideSplash();
  if(window.__mukashiStart)window.__mukashiStart();
+ else hideSplash();
+};
+/* 位置が取れなくても試せる導線 */
+$("demofail").onclick=function(){
+ demo=true; closeSheets();
+ $("failbtns").className="";
+ pos={lat:39.7167,lon:140.1201};
+ Android.startSensors();
+ rebuild(false);
 };
 </script></body></html>
