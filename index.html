@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-16-3">
+<meta name="mukashi-version" content="v2026-12-16-4">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -209,6 +209,13 @@ button{font-family:inherit;cursor:pointer;color:#fff}
  padding:11px 30px;font-size:15px;font-weight:600}
 #ddel{display:none;margin-top:22px;border:1px solid var(--line);background:transparent;
  border-radius:999px;padding:9px 18px;font-size:14px;color:rgba(255,255,255,.85)}
+/* Google検索リンク（詳細シート内だけ） */
+#grow{margin-top:22px}
+#gsearch{display:inline-flex;align-items:center;min-height:48px;
+ border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:999px;
+ padding:11px 22px;font-size:15px;font-weight:700;color:#fff;text-decoration:none}
+#gsearch:active{transform:scale(.98)}
+#gnote{font-size:12px;color:var(--faint);line-height:1.7;margin-top:8px}
 
 /* ウェブ版: カメラ映像を背景に */
 #cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;
@@ -249,7 +256,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-16-3</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-16-4</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -286,6 +293,10 @@ body.cam #cam{display:block}
  <div id="dname"></div>
  <div id="dsub"></div>
  <div id="dbody"></div>
+ <div id="grow">
+  <a id="gsearch" href="#" target="_blank" rel="noopener noreferrer">Googleで検索 ↗</a>
+  <div id="gnote">検索結果は外部の情報です。内容の正確さは保証されません。</div>
+ </div>
  <button id="ddel">この投稿を削除</button>
 </div>
 
@@ -301,8 +312,8 @@ body.cam #cam{display:block}
   <button id="demo">広小路にいるつもり</button>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-16-3</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
- <div class="setnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。</div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-16-4</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="setnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。Google検索のリンクを押したときだけ外部サイトへ接続します。</div>
 </div>
 
 <div class="sheet" id="postform">
@@ -727,6 +738,25 @@ function closeSheets(){
 }
 $("backdrop").onclick=closeSheets;
 $("gear").onclick=function(){renderPostList();showSheet("settings");};
+/* Google検索リンク: 画像や詳細は載せず、検索へ飛ばすだけにする */
+var MUNIS=["秋田市","能代市","横手市","大館市","男鹿市","湯沢市","鹿角市","由利本荘市",
+ "潟上市","大仙市","北秋田市","仙北市","にかほ市","小坂町","上小阿仁村","藤里町",
+ "三種町","八峰町","五城目町","八郎潟町","井川町","大潟村","美郷町","羽後町","東成瀬村"];
+function muniOf(d){
+ if(d.posted){
+  var t=(d.loc||"")+" "+(d.district||"");
+  for(var i=0;i<MUNIS.length;i++)if(t.indexOf(MUNIS[i])>=0)return MUNIS[i];
+  return "";
+ }
+ var pre=(d.district||"").split("・")[0];
+ return MUNIS.indexOf(pre)>=0?pre:"秋田市";
+}
+function searchUrl(d){
+ var name=(d.name||"").replace(/[（(][^）)]*[）)]/g,"").replace(/"/g,"").trim();
+ var muni=muniOf(d);
+ var q='"'+name+'"'+(muni?" "+muni:"")+" 昔";
+ return "https://www.google.com/search?q="+encodeURIComponent(q);
+}
 function fillDetail(){
  var cur=curItem(); if(!cur)return;
  var d=cur.d, dir=DIRS[Math.round(cur.br/45)%8];
@@ -742,6 +772,7 @@ function fillDetail(){
   rows.push(["場所の精度",d.prec=="住所"?"住所まで":(d.prec=="町名"?"町名まで（おおよそ）":"地区のおおよそ")]);
  }
  $("ddel").style.display=d.posted?"inline-block":"none";
+ $("gsearch").href=searchUrl(d);
  $("dbody").innerHTML=rows.map(function(r){
   return '<div class="drow"><div class="k">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div></div>';
  }).join("");
@@ -921,6 +952,14 @@ function deletePost(id){
  if(openSheet=="detail")closeSheets();
  rebuild(false);
 }
+$("gsearch").onclick=function(e){
+ try{
+  if(window.Android&&typeof Android.openUrl==="function"){
+   e.preventDefault(); Android.openUrl(this.href); return false;
+  }
+ }catch(err){}
+ /* ウェブ版は target=_blank で新しいタブに開く */
+};
 $("ddel").onclick=function(){
  var cur=curItem();
  if(cur&&cur.d.posted)deletePost(cur.d.id);
