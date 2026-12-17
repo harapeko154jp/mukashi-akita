@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-17-2">
+<meta name="mukashi-version" content="v2026-12-17-3">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -127,10 +127,12 @@ button{font-family:inherit;cursor:pointer;color:#fff}
 
 /* 候補の前後記号：詳細シートの左右にだけ出す（AR画面には出さない）。
    シートは下から上がるので、シート内の高さに合わせて下から配置し、
-   横位置はシート幅（最大560px）の左右端に合わせる */
+   横位置はシート幅（最大560px）の左右端に合わせる。
+   記号は小さく見せ、当たり判定は46px幅×縦を確保する。
+   複数候補のときは詳細シートの左右余白を広げ、文字と重ならないようにする */
 .navbtn{position:fixed;bottom:20dvh;transform:translateY(50%);z-index:32;
- display:none;border:none;background:none;padding:22px 8px;
- font-size:34px;line-height:1;font-weight:400;color:rgba(255,255,255,.92);
+ display:none;border:none;background:none;width:46px;padding:26px 0;
+ font-size:22px;line-height:1;font-weight:400;color:rgba(255,255,255,.92);
  text-shadow:0 1px 8px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.7);
  transition:opacity .25s;touch-action:manipulation}
 .navbtn.show{display:block}
@@ -157,6 +159,8 @@ button{font-family:inherit;cursor:pointer;color:#fff}
  transform:translate(-50%,105%);transition:transform .38s cubic-bezier(.22,1,.36,1);
  max-height:72dvh;overflow-y:auto;backdrop-filter:blur(16px)}
 .sheet.open{transform:translate(-50%,0)}
+/* ◁▷が出ている間だけ、文字エリアを記号の内側に寄せる（候補1件では通常幅） */
+#detail.hasnav{padding-left:54px;padding-right:54px}
 .handle{width:40px;height:4px;border-radius:99px;background:rgba(255,255,255,.35);margin:2px auto 16px}
 #dname{font-size:26px;font-weight:800;line-height:1.3}
 #dsub{font-size:14px;color:var(--accent);font-weight:700;margin-top:4px}
@@ -284,7 +288,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-17-2</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-17-3</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -347,7 +351,7 @@ body.cam #cam{display:block}
   <button id="demo">広小路にいるつもり</button>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-17-2</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-17-3</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。Google検索のリンクを押したときだけ外部サイトへ接続します。</div>
 </div>
 
@@ -941,6 +945,7 @@ function updateNav(){
  var prev=$("navprev"), next=$("navnext");
  prev.className="navbtn"+(show?" show":"")+((show&&idx<=0)?" dim":"");
  next.className="navbtn"+(show?" show":"")+((show&&idx>=list.length-1)?" dim":"");
+ $("detail").className="sheet"+(openSheet=="detail"?" open":"")+(show?" hasnav":"");
 }
 function navigate(dir){
  if(!list.length)return;
