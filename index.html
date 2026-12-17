@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-17-5">
+<meta name="mukashi-version" content="v2026-12-18-1">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -219,6 +219,170 @@ button{font-family:inherit;cursor:pointer;color:#fff}
  padding:6px 13px;font-size:13px;color:rgba(255,255,255,.8)}
 #postnone{font-size:13px;color:var(--faint);padding:10px 0}
 
+
+/* いいね・レス（投稿の詳細シート内）。
+   共有サーバー設定時はサーバーへ、未設定（または自分の端末内投稿）は端末内に保存する */
+var socialTargetId=null;
+function socialMsg(msg){
+ var e=$("socialmsg"); e.textContent=msg||"";
+ e.style.display=msg?"block":"none";
+}
+function renderReplies(replies){
+ var box=$("replylist"); box.innerHTML="";
+ if(!replies.length){
+  var none=document.createElement("div"); none.id="replynone";
+  none.textContent="まだレスはありません。";
+  box.appendChild(none); return;
+ }
+ replies.forEach(function(r){
+  var el=document.createElement("div"); el.className="replyitem";
+  el.textContent=r.body;
+  if(r.created_at){
+   var sm=document.createElement("small");
+   sm.textContent=String(r.created_at).slice(0,16);
+   el.appendChild(sm);
+  }
+  box.appendChild(el);
+ });
+}
+function renderSocial(d){
+ var box=$("social");
+ if(!d.posted){box.className=""; socialTargetId=null; return;}
+ box.className="show";
+ socialTargetId=d.id;
+ socialMsg("");
+ $("replyinput").value="";
+ if(d.shared&&serverUrl){
+  $("likecount").textContent=d.like_count||0;
+  $("likebtn").className=d.liked?"on":"";
+  $("likebtn").setAttribute("aria-pressed",d.liked?"true":"false");
+  $("likebtn").firstChild.textContent=(d.liked?"♥":"♡")+" いいね ";
+  renderReplies([]);
+  var targetId=d.id;
+  apiCall("replies",{query:"post_id="+encodeURIComponent(d.server_id)})
+   .then(function(j){
+    if(socialTargetId!==targetId)return;
+    d.reply_count=(j.replies||[]).length;
+    renderReplies(j.replies||[]);
+   })
+   .catch(function(){
+    if(socialTargetId!==targetId)return;
+    socialMsg("レスを読み込めませんでした。通信環境を確認してください。");
+   });
+ }else{
+  var so=socialOf(d.id);
+  $("likecount").textContent=so.likes||0;
+  $("likebtn").className=so.liked?"on":"";
+  $("likebtn").setAttribute("aria-pressed",so.liked?"true":"false");
+  $("likebtn").firstChild.textContent=(so.liked?"♥":"♡")+" いいね ";
+  renderReplies(so.replies);
+ }
+}
+$("likebtn").onclick=function(){
+ var cur=curItem(); if(!cur||!cur.d.posted)return;
+ var d=cur.d;
+ if(d.shared&&serverUrl){
+  apiCall("like",{body:{post_id:d.server_id,device_id:deviceId}})
+   .then(function(j){
+    d.liked=!!j.liked; d.like_count=j.like_count;
+    if(socialTargetId===d.id)renderSocialKeep(d);
+   })
+   .catch(function(e){socialMsg(e.message||"いいねを送れませんでした。");});
+ }else{
+  var so=socialOf(d.id);
+  so.liked=!so.liked;
+  so.likes=Math.max(0,(so.likes||0)+(so.liked?1:-1));
+  saveSocial(); renderSocialKeep(d);
+ }
+};
+/* レス入力を消さずにいいね表示だけ更新する */
+function renderSocialKeep(d){
+ $("likecount").textContent=d.shared?(d.like_count||0):(socialOf(d.id).likes||0);
+ var liked=d.shared?d.liked:socialOf(d.id).liked;
+ $("likebtn").className=liked?"on":"";
+ $("likebtn").setAttribute("aria-pressed",liked?"true":"false");
+ $("likebtn").firstChild.textContent=(liked?"♥":"♡")+" いいね ";
+}
+$("replysend").onclick=function(){
+ var cur=curItem(); if(!cur||!cur.d.posted)return;
+ var d=cur.d, body=$("replyinput").value.trim();
+ if(!body){socialMsg("レスを入力してください。");return;}
+ if(violates([body])){
+  socialMsg("禁止事項に触れる内容が含まれているため投稿できません。内容を見直してください。");
+  return;
+ }
+ if(d.shared&&serverUrl){
+  $("replysend").disabled=true;
+  apiCall("reply",{body:{post_id:d.server_id,device_id:deviceId,body:body}})
+   .then(function(j){
+    $("replysend").disabled=false;
+    $("replyinput").value="";
+    if(j.status==="published"){
+     socialMsg("");
+     renderSocial(d);
+    }else{
+     socialMsg("ありがとうございます。確認後に公開されます。");
+    }
+   })
+   .catch(function(e){
+    $("replysend").disabled=false;
+    socialMsg(e.message||"レスを送れませんでした。");
+   });
+ }else{
+  var so=socialOf(d.id);
+  so.replies.push({body:body,created_at:new Date().toISOString().slice(0,16).replace("T"," ")});
+  saveSocial();
+  $("replyinput").value="";
+  renderReplies(so.replies);
+  socialMsg(serverUrl?"この投稿はこの端末の中だけの投稿なので、レスもこの端末に保存しました。":"");
+ }
+};
+$("replyinput").addEventListener("keydown",function(e){
+ if(e.key==="Enter"){e.preventDefault();$("replysend").click();}
+});
+
+/* 共有サーバー設定と共有投稿の取得 */
+function renderServerSetting(){
+ $("serverurl").value=serverUrl;
+}
+function loadSharedPosts(){
+ if(!serverUrl){sharedPosts=[];return Promise.resolve();}
+ return apiCall("posts",{query:"device_id="+encodeURIComponent(deviceId)})
+  .then(function(j){
+   sharedPosts=Array.isArray(j.posts)?j.posts:[];
+   rebuild(true);
+   if(openSheet==="detail")fillDetail();
+  })
+  .catch(function(){ /* 取れなくても端末内データで動く */ });
+}
+$("serversave").onclick=function(){
+ var v=$("serverurl").value.trim();
+ if(v&&!/^https?:\/\//i.test(v)){
+  $("servermsg").textContent="アドレスは https:// から始まる形で入力してください。";
+  return;
+ }
+ serverUrl=v.replace(/\/+$/,"");
+ try{Android.setSetting("serverurl",serverUrl);}catch(e){}
+ renderRadius();
+ if(!serverUrl){
+  sharedPosts=[]; rebuild(false);
+  $("servermsg").textContent="未設定にしました。投稿・レス・いいねはこの端末の中だけで動きます。";
+  return;
+ }
+ $("servermsg").textContent="接続を確認しています…";
+ apiCall("posts",{query:"device_id="+encodeURIComponent(deviceId)})
+  .then(function(j){
+   sharedPosts=Array.isArray(j.posts)?j.posts:[];
+   rebuild(false);
+   $("servermsg").textContent="接続できました。共有投稿 "+sharedPosts.length+"件を表示しています。";
+  })
+  .catch(function(e){
+   $("servermsg").textContent="接続できませんでした。アドレスと通信環境を確認してください。"
+    +"（"+(e.message||"エラー")+"）";
+  });
+};
+renderServerSetting();
+
 /* 投稿フォーム */
 #postform{max-height:88dvh}
 #postform h2{font-size:20px;margin:0 0 8px;font-weight:800}
@@ -266,6 +430,35 @@ button{font-family:inherit;cursor:pointer;color:#fff}
  padding:11px 30px;font-size:15px;font-weight:600}
 #ddel{display:none;margin-top:22px;border:1px solid var(--line);background:transparent;
  border-radius:999px;padding:9px 18px;font-size:14px;color:rgba(255,255,255,.85)}
+/* いいね・レス（投稿の詳細シート内だけ） */
+#social{display:none;margin-top:20px;border-top:1px solid rgba(255,255,255,.08);padding-top:16px}
+#social.show{display:block}
+#likebtn{border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:999px;
+ padding:9px 18px;font-size:15px;font-weight:700;color:rgba(255,255,255,.85)}
+#likebtn.on{color:#fff;border-color:var(--accent);background:rgba(228,87,61,.32)}
+#likebtn:active{transform:scale(.96)}
+#replylist{margin-top:14px}
+.replyitem{padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);
+ font-size:15px;line-height:1.55;-webkit-user-select:text;user-select:text}
+.replyitem:last-child{border-bottom:none}
+.replyitem small{display:block;color:var(--faint);font-size:11px;margin-top:2px}
+#replynone{font-size:13px;color:var(--faint);padding:6px 0}
+#replyrow{display:flex;gap:8px;margin-top:12px}
+#replyinput{flex:1;min-width:0;font-size:16px;color:#fff;background:rgba(255,255,255,.08);
+ border:1px solid var(--line);border-radius:999px;padding:11px 16px;outline:none;
+ -webkit-user-select:text;user-select:text;font-family:inherit}
+#replysend{flex:none;border:none;border-radius:999px;padding:11px 20px;
+ font-size:15px;font-weight:800;background:var(--accent);color:#fff}
+#replysend:active{transform:scale(.96)}
+#socialmsg{display:none;margin-top:10px;font-size:13px;color:rgba(255,255,255,.75);line-height:1.6}
+/* 共有サーバー設定 */
+#serverrow{flex-wrap:wrap}
+#serverurl{flex:1;min-width:180px;font-size:14px;color:#fff;background:rgba(255,255,255,.08);
+ border:1px solid var(--line);border-radius:999px;padding:10px 14px;outline:none;
+ -webkit-user-select:text;user-select:text;font-family:inherit}
+#serversave{flex:none;border:1px solid var(--line);background:rgba(255,255,255,.08);
+ border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700}
+#servermsg{font-size:12px;color:var(--faint);line-height:1.7;width:100%}
 /* Google検索リンク（詳細シート内だけ） */
 #grow{margin-top:22px}
 #gsearch{display:inline-flex;align-items:center;min-height:48px;
@@ -340,7 +533,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-17-5</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-18-1</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -405,6 +598,15 @@ body.cam #cam{display:block}
  <div id="dname"></div>
  <div id="dsub"></div>
  <div id="dbody"></div>
+ <div id="social">
+  <button id="likebtn" aria-pressed="false">♡ いいね <span id="likecount">0</span></button>
+  <div id="replylist"></div>
+  <div id="replyrow">
+   <input type="text" id="replyinput" maxlength="200" placeholder="レスを書く（200文字まで）">
+   <button id="replysend">送る</button>
+  </div>
+  <div id="socialmsg"></div>
+ </div>
  <div id="grow">
   <a id="gsearch" href="#" target="_blank" rel="noopener noreferrer">Googleで検索 ↗</a>
   <div id="gnote">検索結果は外部の情報です。内容の正確さは保証されません。</div>
@@ -426,8 +628,13 @@ body.cam #cam{display:block}
  <div class="setrow"><span class="lab" id="demolab">自宅で試す</span>
   <button id="demo">広小路にいるつもり</button>
  </div>
+ <div class="setrow" id="serverrow"><span class="lab">共有サーバー</span>
+  <input type="text" id="serverurl" placeholder="未設定（この端末だけ）" autocomplete="off">
+  <button id="serversave">保存</button>
+  <div id="servermsg">投稿・レス・いいねをみんなで見られるサーバーのアドレス。空欄ならこの端末の中だけで動きます。</div>
+ </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-17-5</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-18-1</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。</div>
 </div>
 
@@ -474,7 +681,7 @@ body.cam #cam{display:block}
   <button id="postsubmit">投稿する</button>
  </div>
  <div id="postdone">
-  <p>ありがとうございます。<br>追加しました。</p>
+  <p id="postdonemsg">ありがとうございます。<br>追加しました。</p>
   <button id="postclose">閉じる</button>
  </div>
 </div>
@@ -776,6 +983,39 @@ try{ posts=JSON.parse(Android.getSetting("posts","[]"))||[];
      showPosts=Android.getSetting("showposts","1")!="0"; }catch(e){ posts=[]; }
 if(!Array.isArray(posts))posts=[];
 function savePosts(){ try{Android.setSetting("posts",JSON.stringify(posts));}catch(e){} }
+/* 共有サーバー（未設定なら端末内だけ）。端末匿名IDで投稿者・いいねを識別する */
+var serverUrl="", deviceId="", social={}, sharedPosts=[];
+try{ serverUrl=Android.getSetting("serverurl","")||"";
+     deviceId=Android.getSetting("deviceid","")||"";
+     social=JSON.parse(Android.getSetting("social","{}"))||{}; }catch(e){}
+if(!deviceId){
+ deviceId="d"+Date.now().toString(36)+Math.random().toString(36).slice(2,14)
+          +Math.random().toString(36).slice(2,10);
+ try{Android.setSetting("deviceid",deviceId);}catch(e){}
+}
+if(!social||typeof social!=="object"||Array.isArray(social))social={};
+function saveSocial(){ try{Android.setSetting("social",JSON.stringify(social));}catch(e){} }
+function socialOf(id){
+ if(!social[id])social[id]={likes:0,liked:false,replies:[]};
+ if(!Array.isArray(social[id].replies))social[id].replies=[];
+ return social[id];
+}
+function apiBase(){ return serverUrl?serverUrl.replace(/\/+$/,"")+"/":""; }
+function apiCall(action,opts){
+ opts=opts||{};
+ var url=apiBase()+"api.php?action="+encodeURIComponent(action);
+ if(opts.query)url+="&"+opts.query;
+ var init={method:opts.body?"POST":"GET"};
+ if(opts.body){init.headers={"Content-Type":"application/json"};
+  init.body=JSON.stringify(opts.body);}
+ return fetch(url,init).then(function(r){
+  return r.json().catch(function(){throw new Error("サーバーの応答が不正です。");})
+   .then(function(j){
+    if(!r.ok||!j.ok)throw new Error((j&&j.error)||"サーバーでエラーが発生しました。");
+    return j;
+   });
+ });
+}
 var pos=null, heading=null, demo=false, list=[], idx=0, nearest=null;
 var anchorHeading=null, anchorPos=null, openSheet=null;
 var radius=100;
@@ -899,7 +1139,8 @@ function fillDetail(){
  }else{
   rows.push(["場所の精度",d.prec=="住所"?"住所まで":(d.prec=="町名"?"町名まで（おおよそ）":"地区のおおよそ")]);
  }
- $("ddel").style.display=d.posted?"inline-block":"none";
+ $("ddel").style.display=(d.posted&&(!d.shared||d.mine))?"inline-block":"none";
+ renderSocial(d);
  $("gsearch").href=searchUrl(d);
  $("dbody").innerHTML=rows.map(function(r){
   return '<div class="drow"><div class="k">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div></div>';
@@ -909,7 +1150,10 @@ function fillDetail(){
 function rebuild(keepIdx){
  list=[]; nearest=null;
  if(!pos){render();return;}
- var src=showPosts?DATA.concat(posts):DATA;
+ var sharedIds={};
+ sharedPosts.forEach(function(p){sharedIds[p.id]=true;});
+ var localPosts=posts.filter(function(p){return !sharedIds[p.id];});
+ var src=showPosts?DATA.concat(localPosts).concat(sharedPosts):DATA;
  for(var i=0;i<src.length;i++){var d=src[i];
   if(d.start<=yr&&yr<=d.end){
    var m=distM(pos.lat,pos.lon,d.lat,d.lon), br=bearing(pos.lat,pos.lon,d.lat,d.lon);
@@ -1147,7 +1391,10 @@ function renderRadius(){
   $("rad"+r).className=(r===radius?"on":"");
  });
  $("radiusnote").textContent="候補は"+radius+"m以内。年代と場所は推定を含みます。"+
-  "投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。";
+  (serverUrl?"投稿・レス・いいねは共有サーバーに送られ、確認後に公開されます。"
+            :"投稿・レス・いいねはこの端末の中だけに保存されます。")+
+  "外部へ接続するのは、地図の表示"+(serverUrl?"、共有サーバーへの送受信":"")+
+  "と、Google検索のリンクを押したときだけです。";
 }
 [100,300,500].forEach(function(r){
  $("rad"+r).onclick=function(){
@@ -1190,8 +1437,17 @@ function renderPostList(){
  });
 }
 function deletePost(id){
+ var shared=null;
+ sharedPosts.forEach(function(p){if(p.id===id)shared=p;});
  posts=posts.filter(function(p){return p.id!==id;});
- savePosts(); renderPostList();
+ savePosts();
+ if(shared&&serverUrl){
+  apiCall("delete_post",{body:{post_id:shared.server_id,device_id:deviceId}})
+   .then(function(){loadSharedPosts();})
+   .catch(function(){});
+  sharedPosts=sharedPosts.filter(function(p){return p.id!==id;});
+ }
+ renderPostList();
  if(openSheet=="detail")closeSheets();
  rebuild(false);
 }
@@ -1350,17 +1606,51 @@ $("postsubmit").onclick=function(){
   cert:pfCert,lat:postLat,lon:postLon,
   prec:useMap?"地図で選んだ場所":"投稿地点",locsrc:useMap?"map":"current",
   start:y,end:y+9,posted:true};
- posts.push(post); savePosts();
- if(!showPosts){showPosts=true;
-  try{Android.setSetting("showposts","1");}catch(e){} renderToggle();}
- $("pfname").value=""; $("pfcat").value=""; $("pfdecade").value="";
- $("pfloc").value=""; $("pfmemo").value=""; postErr("");
- pfLocMode="current"; pfPicked=null; renderPostLoc();
- renderPostList();
- rebuild(false);
- for(var i=0;i<list.length;i++)if(list[i].d.id===post.id){idx=i;render();break;}
- $("postformbody").style.display="none";
- $("postdone").style.display="block";
+ function finishPost(donePost,msg){
+  if(!showPosts){showPosts=true;
+   try{Android.setSetting("showposts","1");}catch(e){} renderToggle();}
+  $("pfname").value=""; $("pfcat").value=""; $("pfdecade").value="";
+  $("pfloc").value=""; $("pfmemo").value=""; postErr("");
+  pfLocMode="current"; pfPicked=null; renderPostLoc();
+  renderPostList();
+  rebuild(false);
+  for(var i=0;i<list.length;i++)if(list[i].d.id===donePost.id){idx=i;render();break;}
+  $("postdonemsg").innerHTML=msg;
+  $("postformbody").style.display="none";
+  $("postdone").style.display="block";
+  $("postsubmit").disabled=false;
+ }
+ if(serverUrl){
+  $("postsubmit").disabled=true;
+  apiCall("post",{body:{device_id:deviceId,name:name,cat:cat,decade:y,
+    lat:postLat,lon:postLon,loc:loc,memo:memo,cert:pfCert,
+    locsrc:useMap?"map":"current"}})
+   .then(function(j){
+    var sp=j.post||post;
+    sp.mine=true;
+    if(j.status==="published"){
+     sharedPosts.unshift(sp);
+     finishPost(sp,"ありがとうございます。<br>公開しました。");
+    }else{
+     /* 確認待ちの間は本人の端末にだけ表示する。公開後は共有側と重複しない */
+     sp.shared=false; sp.pendingShared=true;
+     posts.push(sp); savePosts();
+     finishPost(sp,"ありがとうございます。<br>確認後に公開されます。");
+    }
+   })
+   .catch(function(e){
+    if(e&&/禁止事項|入力|年代|場所が/.test(e.message||"")){
+     $("postsubmit").disabled=false;
+     postErr(e.message);
+     return;
+    }
+    posts.push(post); savePosts();
+    finishPost(post,"サーバーに送れなかったため、<br>この端末に保存しました。");
+   });
+ }else{
+  posts.push(post); savePosts();
+  finishPost(post,"ありがとうございます。<br>追加しました。");
+ }
 };
 
 
@@ -1545,6 +1835,7 @@ window.onresize=function(){updateCompass();layoutMarkers();positionMarkers();
  if(pickMap)pickMap.invalidateSize();};
 setDemoUI();
 render();
+loadSharedPosts();
 /* データ読み込み（単体ファイル版では埋め込み済み） */
 if(window.__MUKASHI_DATA__){DATA=window.__MUKASHI_DATA__;rebuild(false);}
 else{
