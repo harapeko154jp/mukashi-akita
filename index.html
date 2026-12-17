@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-17-3">
+<meta name="mukashi-version" content="v2026-12-17-4">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 
+<link rel="stylesheet" href="leaflet.css">
 <style>
 :root{
  --accent:#e4573d; --panel:rgba(10,10,12,.72); --panel2:rgba(16,16,20,.88);
@@ -142,7 +143,7 @@ button{font-family:inherit;cursor:pointer;color:#fff}
 #navnext{right:max(0px,calc(50% - 280px))}
 
 /* ヒント */
-#hint{position:absolute;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);
+#hint{position:absolute;left:8px;bottom:calc(104px + env(safe-area-inset-bottom));
  z-index:15;background:none;border:none;
  padding:8px 16px;font-size:13px;color:rgba(255,255,255,.92);white-space:nowrap;
  text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.7);
@@ -249,6 +250,33 @@ button{font-family:inherit;cursor:pointer;color:#fff}
 #gsearch:active{transform:scale(.98)}
 #gnote{font-size:12px;color:var(--faint);line-height:1.7;margin-top:8px}
 
+/* 地図（OpenStreetMap）: 小さな地図は右下、タップで大きく開く */
+#minimapwrap{position:fixed;right:14px;bottom:calc(112px + env(safe-area-inset-bottom));
+ z-index:12;width:92px;height:92px;border-radius:16px;overflow:hidden;
+ border:1px solid rgba(255,255,255,.35);box-shadow:0 8px 24px rgba(0,0,0,.5);
+ display:none;background:#1a1d24;cursor:pointer}
+#minimapwrap.show{display:block}
+#minimap{width:100%;height:100%;background:#1a1d24}
+#minimap .leaflet-control-container{display:none}
+#miniattr{position:absolute;left:0;bottom:0;z-index:500;pointer-events:none;
+ font-size:7px;line-height:1.4;color:rgba(255,255,255,.85);
+ background:rgba(0,0,0,.45);padding:1px 4px;border-radius:0 6px 0 0}
+#bigmapwrap{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;background:#000}
+#bigmapwrap.open{display:flex}
+#bigmaphead{display:flex;align-items:center;gap:10px;
+ padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+#bigmaptitle{font-size:17px;font-weight:800;letter-spacing:.06em}
+#bigmapsub{font-size:13px;color:var(--sub);flex:1;min-width:0;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bigmapclose{flex:none;width:44px;height:44px;border:1px solid var(--line);
+ background:rgba(255,255,255,.08);border-radius:999px;font-size:18px;line-height:1}
+#bigmap{flex:1;min-height:0;background:#1a1d24}
+#bigmap .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75)}
+#bigmap .leaflet-control-zoom a{width:40px;height:40px;line-height:40px;font-size:20px}
+#mapnote{display:none;padding:8px 14px calc(10px + env(safe-area-inset-bottom));
+ font-size:13px;color:rgba(255,255,255,.75);background:#000}
+#mapnote.show{display:block}
+
 /* ウェブ版: カメラ映像を背景に */
 #cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;
  display:none;background:#000}
@@ -288,7 +316,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-17-3</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-17-4</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -316,6 +344,20 @@ body.cam #cam{display:block}
 
 <button class="navbtn" id="navprev" aria-label="前の候補">◁</button>
 <button class="navbtn" id="navnext" aria-label="次の候補">▷</button>
+
+<div id="minimapwrap" role="button" aria-label="地図を大きく表示">
+ <div id="minimap"></div>
+ <div id="miniattr">© OpenStreetMap contributors</div>
+</div>
+<div id="bigmapwrap">
+ <div id="bigmaphead">
+  <span id="bigmaptitle">地図</span>
+  <span id="bigmapsub"></span>
+  <button id="bigmapclose" aria-label="地図を閉じる">✕</button>
+ </div>
+ <div id="bigmap"></div>
+ <div id="mapnote">地図を表示できません。通信環境を確認してください。ピンの位置は表示しています。</div>
+</div>
 
 <div id="erapick">
  <div class="eras" id="eras"></div>
@@ -351,8 +393,8 @@ body.cam #cam{display:block}
   <button id="demo">広小路にいるつもり</button>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-17-3</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
- <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。Google検索のリンクを押したときだけ外部サイトへ接続します。</div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-17-4</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。</div>
 </div>
 
 <div class="sheet" id="postform">
@@ -396,6 +438,7 @@ body.cam #cam{display:block}
  </div>
 </div>
 
+<script src="leaflet.js"></script>
 <script>
 /* ウェブ版ブリッジ: Android版のネイティブ連携をブラウザAPIで置き換える
    iOS対策(v3): 許可ダイアログを同時に複数出さない。
@@ -959,7 +1002,7 @@ $("navnext").onclick=function(){navigate(1);};
 function render(){
  if(idx<0)idx=0;
  if(list.length&&idx>=list.length)idx=list.length-1;
- renderEras(); applyFs(); updateCompass(); updateNav();
+ renderEras(); applyFs(); updateCompass(); updateNav(); updateMaps();
  if(!pos){renderMarkers();return;}
  if(!list.length){
   setCard("none"+yr+(nearest?nearest.d.name:""));
@@ -1003,6 +1046,7 @@ window.onLocation=function(lat,lon,acc){
  $("failbtns").className="";
  var first=!pos; pos={lat:lat,lon:lon};
  if(first||!anchorPos||distM(anchorPos.lat,anchorPos.lon,lat,lon)>30)rebuild(false);
+ else mapFollow();
 };
 window.onHeading=function(h){
  heading=h; updateCompass(); positionMarkers();
@@ -1039,7 +1083,7 @@ function enterDemo(){
  rebuild(false);
 }
 function exitDemo(){
- demo=false; closeSheets();
+ demo=false; closeSheets(); closeBigMap();
  setDemoUI();
  pos=null; list=[]; nearest=null; anchorPos=null;
  setCard("wait");
@@ -1061,7 +1105,7 @@ function renderRadius(){
   $("rad"+r).className=(r===radius?"on":"");
  });
  $("radiusnote").textContent="候補は"+radius+"m以内。年代と場所は推定を含みます。"+
-  "投稿はこの端末の中だけに保存されます。Google検索のリンクを押したときだけ外部サイトへ接続します。";
+  "投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。";
 }
 [100,300,500].forEach(function(r){
  $("rad"+r).onclick=function(){
@@ -1197,6 +1241,145 @@ $("postsubmit").onclick=function(){
  $("postdone").style.display="block";
 };
 
+
+/* 地図（OpenStreetMapタイル＋Leaflet同梱）。
+   小さな地図は現在位置中心・操作なし、タップで大きな地図を開く。
+   ピンは年代・距離・投稿トグルの絞り込み結果（list）をそのまま表示する。
+   タイルが取れない（オフライン等）ときは背景だけになり、他機能はそのまま動く */
+var miniMap=null, bigMap=null, miniPins=null, bigPins=null;
+var miniMe=null, bigMe=null, miniRange=null, bigRange=null;
+var miniPinList=[], bigPinList=[], mapSig="";
+var tileLoaded=false, tileFailed=false;
+function mapZoomForRadius(){return radius<=100?16:(radius<=300?15:14);}
+function tileLayer(){
+ var tl=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+  maxZoom:19, attribution:"© OpenStreetMap contributors"});
+ tl.on("tileload",function(){tileLoaded=true;renderMapNote();});
+ tl.on("tileerror",function(){tileFailed=true;renderMapNote();});
+ return tl;
+}
+function renderMapNote(){
+ $("mapnote").className=(tileFailed&&!tileLoaded)?"show":"";
+}
+function meMarker(map){
+ return L.circleMarker([pos.lat,pos.lon],{radius:7,color:"#fff",weight:2.5,
+  fillColor:"#2f7bff",fillOpacity:1,interactive:false}).addTo(map);
+}
+function rangeCircle(map){
+ return L.circle([pos.lat,pos.lon],{radius:radius,color:"rgba(228,87,61,.55)",
+  weight:1,fillColor:"#e4573d",fillOpacity:.05,interactive:false}).addTo(map);
+}
+function pinStyle(sel,big){
+ return {radius:sel?(big?10:7):(big?6:4),
+  color:sel?"#fff":"rgba(20,20,24,.85)",weight:sel?2.5:1.2,
+  fillColor:sel?"#e4573d":"#ffffff",fillOpacity:.95};
+}
+function buildPins(map,big){
+ var group=L.layerGroup().addTo(map), pins=[];
+ list.forEach(function(cur,i){
+  var sel=(i===idx);
+  var pin=L.circleMarker([cur.d.lat,cur.d.lon],
+   Object.assign(pinStyle(sel,big),
+    {bubblingMouseEvents:false,interactive:big}));
+  if(big){
+   pin.on("click",(function(k){return function(){
+    idx=k; render(); closeBigMap(); fillDetail(); showSheet("detail");
+   };})(i));
+  }
+  pin.addTo(group); pins.push(pin);
+ });
+ return {group:group,pins:pins};
+}
+function ensureMiniMap(){
+ if(miniMap||typeof L==="undefined"||!pos)return;
+ miniMap=L.map("minimap",{zoomControl:false,attributionControl:false,
+  dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,
+  boxZoom:false,keyboard:false,tap:false,preferCanvas:true,
+  zoomSnap:0,fadeAnimation:false});
+ tileLayer().addTo(miniMap);
+ miniMap.setView([pos.lat,pos.lon],mapZoomForRadius());
+ miniRange=rangeCircle(miniMap); miniMe=meMarker(miniMap);
+ mapSig=""; /* ピンを作り直させる */
+}
+function ensureBigMap(){
+ if(bigMap||typeof L==="undefined"||!pos)return;
+ bigMap=L.map("bigmap",{zoomControl:true,attributionControl:true,
+  renderer:L.canvas({padding:.5,tolerance:12})});
+ bigMap.attributionControl.setPrefix(false);
+ tileLayer().addTo(bigMap);
+ bigMap.setView([pos.lat,pos.lon],16);
+ bigRange=rangeCircle(bigMap); bigMe=meMarker(bigMap);
+ mapSig="";
+}
+function restylePins(pins,big){
+ pins.forEach(function(pin,i){pin.setStyle(pinStyle(i===idx,big));});
+}
+function updateMaps(){
+ var wrap=$("minimapwrap");
+ if(!pos||typeof L==="undefined"){wrap.className="";return;}
+ wrap.className="show";
+ ensureMiniMap();
+ if(!miniMap)return;
+ miniMap.setView([pos.lat,pos.lon],mapZoomForRadius(),{animate:false});
+ miniMe.setLatLng([pos.lat,pos.lon]);
+ miniRange.setLatLng([pos.lat,pos.lon]); miniRange.setRadius(radius);
+ var sig=yr+"|"+radius+"|"+(showPosts?1:0)+"|"+
+  list.map(function(c){return c.d.id||c.d.name;}).join(",");
+ if(sig!==mapSig){
+  mapSig=sig;
+  if(miniPins)miniMap.removeLayer(miniPins.group);
+  var built=buildPins(miniMap,false);
+  miniPins=built; miniPinList=built.pins;
+  if(bigMap){
+   if(bigPins)bigMap.removeLayer(bigPins.group);
+   var bb=buildPins(bigMap,true);
+   bigPins=bb; bigPinList=bb.pins;
+  }
+ }else{
+  restylePins(miniPinList,false);
+  if(bigMap)restylePins(bigPinList,true);
+ }
+ if(bigMap){
+  bigMe.setLatLng([pos.lat,pos.lon]);
+  bigRange.setLatLng([pos.lat,pos.lon]); bigRange.setRadius(radius);
+ }
+ $("bigmapsub").textContent=yr+"年頃　·　"+radius+"m以内　·　"+list.length+"件";
+}
+function mapFollow(){
+ if(!pos)return;
+ if(miniMap){
+  miniMap.setView([pos.lat,pos.lon],mapZoomForRadius(),{animate:false});
+  miniMe.setLatLng([pos.lat,pos.lon]);
+  miniRange.setLatLng([pos.lat,pos.lon]);
+ }
+ if(bigMap){
+  bigMe.setLatLng([pos.lat,pos.lon]);
+  bigRange.setLatLng([pos.lat,pos.lon]);
+ }
+}
+function openBigMap(){
+ if(!pos||typeof L==="undefined")return;
+ tileLoaded=false; tileFailed=false; renderMapNote();
+ $("bigmapwrap").className="open";
+ ensureBigMap();
+ if(!bigMap){$("bigmapwrap").className="";return;}
+ updateMaps();
+ setTimeout(function(){
+  bigMap.invalidateSize();
+  if(list.length){
+   var pts=[[pos.lat,pos.lon]].concat(list.map(function(c){return [c.d.lat,c.d.lon];}));
+   bigMap.fitBounds(pts,{padding:[36,36],maxZoom:17});
+  }else{
+   bigMap.setView([pos.lat,pos.lon],16);
+  }
+ },60);
+}
+function closeBigMap(){
+ $("bigmapwrap").className="";
+}
+$("minimapwrap").onclick=openBigMap;
+$("bigmapclose").onclick=closeBigMap;
+
 /* カード：スワイプで候補、タップで詳細 */
 (function(){
  var sx=null,sy=null,card=$("card");
@@ -1235,7 +1418,8 @@ $("postsubmit").onclick=function(){
   if(el.scrollTop<=0&&dy>70&&Math.abs(dy)>Math.abs(dx))closeSheets();
  },{passive:true});
 });
-window.onresize=function(){updateCompass();layoutMarkers();positionMarkers();};
+window.onresize=function(){updateCompass();layoutMarkers();positionMarkers();
+ if(miniMap)miniMap.invalidateSize(); if(bigMap)bigMap.invalidateSize();};
 setDemoUI();
 render();
 /* データ読み込み（単体ファイル版では埋め込み済み） */
