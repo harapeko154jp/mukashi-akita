@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-16-6">
+<meta name="mukashi-version" content="v2026-12-17-1">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -124,6 +124,18 @@ button{font-family:inherit;cursor:pointer;color:#fff}
 #retry{display:none;margin-top:12px;font-size:16px;font-weight:700;padding:8px 2px;
  border:none;background:none;color:var(--accent);text-align:left;
  text-shadow:0 1px 6px rgba(0,0,0,.9)}
+
+/* 候補の前後記号（枠なし、記号だけを小さく浮かべる） */
+.navbtn{position:fixed;top:56%;transform:translateY(-50%);z-index:12;
+ display:none;border:none;background:none;padding:22px 8px;
+ font-size:34px;line-height:1;font-weight:400;color:rgba(255,255,255,.92);
+ text-shadow:0 1px 8px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.7);
+ transition:opacity .25s;touch-action:manipulation}
+.navbtn.show{display:block}
+.navbtn.dim{opacity:.16}
+.navbtn:active{transform:translateY(-50%) scale(.92)}
+#navprev{left:0}
+#navnext{right:0}
 
 /* ヒント */
 #hint{position:absolute;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);
@@ -270,7 +282,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-16-6</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-17-1</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -296,6 +308,9 @@ body.cam #cam{display:block}
  </div>
 </div>
 
+<button class="navbtn" id="navprev" aria-label="前の候補">◁</button>
+<button class="navbtn" id="navnext" aria-label="次の候補">▷</button>
+
 <div id="erapick">
  <div class="eras" id="eras"></div>
  <input type="range" id="yr" min="1960" max="2010" step="5" value="1980">
@@ -320,6 +335,9 @@ body.cam #cam{display:block}
  <div class="setrow"><span class="lab">文字の大きさ</span>
   <div class="seg"><button id="fs0">小</button><button id="fs1">中</button><button id="fs2">大</button></div>
  </div>
+ <div class="setrow"><span class="lab">表示する距離</span>
+  <div class="seg"><button id="rad100">100m</button><button id="rad300">300m</button><button id="rad500">500m</button></div>
+ </div>
  <div class="setrow"><span class="lab">昔の店を教える</span>
   <button id="postopen">投稿する</button>
  </div>
@@ -327,8 +345,8 @@ body.cam #cam{display:block}
   <button id="demo">広小路にいるつもり</button>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-16-6</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
- <div class="setnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。Google検索のリンクを押したときだけ外部サイトへ接続します。</div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-17-1</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。Google検索のリンクを押したときだけ外部サイトへ接続します。</div>
 </div>
 
 <div class="sheet" id="postform">
@@ -670,7 +688,9 @@ if(!Array.isArray(posts))posts=[];
 function savePosts(){ try{Android.setSetting("posts",JSON.stringify(posts));}catch(e){} }
 var pos=null, heading=null, demo=false, list=[], idx=0, nearest=null;
 var anchorHeading=null, anchorPos=null, openSheet=null;
-var RADIUS=100;
+var radius=100;
+try{ radius=parseInt(Android.getSetting("radius","100"),10);
+     if([100,300,500].indexOf(radius)<0)radius=100; }catch(e){ radius=100; }
 var DIRS=["北","北東","東","南東","南","南西","西","北西"];
 function $(id){return document.getElementById(id);}
 function rad(d){return d*Math.PI/180;}
@@ -802,7 +822,7 @@ function rebuild(keepIdx){
    var m=distM(pos.lat,pos.lon,d.lat,d.lon), br=bearing(pos.lat,pos.lon,d.lat,d.lon);
    var item={d:d,m:m,br:br,front:(heading!==null&&angDiff(br,heading)<=60)};
    if(!nearest||m<nearest.m)nearest=item;
-   if(m<=RADIUS)list.push(item);
+   if(m<=radius)list.push(item);
   }}
  list.sort(function(a,b){
   if(a.front!==b.front)return a.front?-1:1;
@@ -911,8 +931,25 @@ function applyFs(){
  $("sub").style.fontSize=(15*mult)+"px";
  [0,1,2].forEach(function(k){$("fs"+k).className=(k===fs?"on":"");});
 }
+function updateNav(){
+ var show=!!(pos&&list.length>1);
+ var prev=$("navprev"), next=$("navnext");
+ prev.className="navbtn"+(show?" show":"")+((show&&idx<=0)?" dim":"");
+ next.className="navbtn"+(show?" show":"")+((show&&idx>=list.length-1)?" dim":"");
+}
+function navigate(dir){
+ if(!list.length)return;
+ var ni=Math.max(0,Math.min(list.length-1,idx+dir));
+ if(ni===idx){updateNav();return;}
+ idx=ni; render();
+ if(openSheet=="detail")$("detail").scrollTop=0;
+}
+$("navprev").onclick=function(){navigate(-1);};
+$("navnext").onclick=function(){navigate(1);};
 function render(){
- renderEras(); applyFs(); updateCompass();
+ if(idx<0)idx=0;
+ if(list.length&&idx>=list.length)idx=list.length-1;
+ renderEras(); applyFs(); updateCompass(); updateNav();
  if(!pos){renderMarkers();return;}
  if(!list.length){
   setCard("none"+yr+(nearest?nearest.d.name:""));
@@ -1007,6 +1044,24 @@ $("demo").onclick=function(){ if(demo)exitDemo(); else enterDemo(); };
 $("demoexit").onclick=exitDemo;
 [0,1,2].forEach(function(k){$("fs"+k).onclick=function(){fs=k;
  try{Android.setSetting("fs",String(fs));}catch(e){} applyFs();};});
+
+/* 表示する距離（100m／300m／500m） */
+function renderRadius(){
+ [100,300,500].forEach(function(r){
+  $("rad"+r).className=(r===radius?"on":"");
+ });
+ $("radiusnote").textContent="候補は"+radius+"m以内。年代と場所は推定を含みます。"+
+  "投稿はこの端末の中だけに保存されます。Google検索のリンクを押したときだけ外部サイトへ接続します。";
+}
+[100,300,500].forEach(function(r){
+ $("rad"+r).onclick=function(){
+  if(radius===r)return;
+  radius=r;
+  try{Android.setSetting("radius",String(radius));}catch(e){}
+  renderRadius(); rebuild(false);
+ };
+});
+renderRadius();
 
 /* 投稿表示トグル */
 function renderToggle(){
@@ -1142,7 +1197,7 @@ $("postsubmit").onclick=function(){
   var dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy;
   sx=null;
   if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5){
-   if(list.length){idx+=dx<0?1:-1;if(idx<0)idx=list.length-1;render();}
+   navigate(dx<0?1:-1);
   }else if(dy<-45&&Math.abs(dy)>Math.abs(dx)*1.5){
    if(curItem()){fillDetail();showSheet("detail");}
   }else if(Math.abs(dx)<12&&Math.abs(dy)<12){
@@ -1150,13 +1205,25 @@ $("postsubmit").onclick=function(){
   }
  },{passive:true});
 })();
-/* シート：下スワイプで閉じる */
+/* シート：下スワイプで閉じる。詳細シートでは左右スワイプで候補を切り替える */
 ["detail","settings","postform"].forEach(function(id){
- var sy=null,el=$(id);
- el.addEventListener("touchstart",function(e){sy=e.touches[0].clientY;},{passive:true});
+ var sx=null,sy=null,el=$(id);
+ el.addEventListener("touchstart",function(e){
+  sx=e.touches[0].clientX; sy=e.touches[0].clientY;},{passive:true});
  el.addEventListener("touchend",function(e){
-  if(sy!==null&&el.scrollTop<=0&&e.changedTouches[0].clientY-sy>70)closeSheets();
-  sy=null;},{passive:true});
+  if(sx===null||sy===null)return;
+  var dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy;
+  sx=null; sy=null;
+  /* 横方向の動きが明確なときだけ切り替える（縦スクロール・下スワイプと競合させない）。
+     リンクやボタンから始まったスワイプでは切り替えない */
+  if(id=="detail"&&Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5){
+   var t=e.target;
+   if(!(t.closest&&t.closest("a,button,input,select,textarea"))){
+    navigate(dx<0?1:-1); return;
+   }
+  }
+  if(el.scrollTop<=0&&dy>70&&Math.abs(dy)>Math.abs(dx))closeSheets();
+ },{passive:true});
 });
 window.onresize=function(){updateCompass();layoutMarkers();positionMarkers();};
 setDemoUI();
