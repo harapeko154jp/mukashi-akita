@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-17-4">
+<meta name="mukashi-version" content="v2026-12-17-5">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -231,7 +231,31 @@ button{font-family:inherit;cursor:pointer;color:#fff}
 .frow textarea{min-height:76px;resize:vertical;line-height:1.5}
 .frow select{-webkit-appearance:none;appearance:none}
 .frow select option{color:#000}
-#postloc{font-size:13px;color:var(--sub);margin-top:16px;line-height:1.6}
+#postloc{font-size:14px;color:rgba(255,255,255,.88);margin-top:12px;line-height:1.6}
+#pfpickagain{display:none;margin-top:10px;border:1px solid var(--line);
+ background:rgba(255,255,255,.08);border-radius:999px;padding:10px 18px;
+ font-size:15px;font-weight:600}
+#pfpickagain.show{display:inline-block}
+/* 投稿場所を地図で選ぶ画面 */
+#pickmapwrap{position:fixed;inset:0;z-index:47;display:none;flex-direction:column;background:#000}
+#pickmapwrap.open{display:flex}
+#pickmaphead{display:flex;align-items:center;gap:10px;
+ padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+#pickmaptitle{font-size:17px;font-weight:800;letter-spacing:.06em}
+#pickmapsub{font-size:13px;color:var(--sub);flex:1;min-width:0;line-height:1.5}
+#pickmapclose{flex:none;width:44px;height:44px;border:1px solid var(--line);
+ background:rgba(255,255,255,.08);border-radius:999px;font-size:18px;line-height:1}
+#pickmap{flex:1;min-height:0;background:#1a1d24}
+#pickmap .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75)}
+#pickmap .leaflet-control-zoom a{width:40px;height:40px;line-height:40px;font-size:20px}
+#pickmapfoot{padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:#000}
+#pickconfirm{width:100%;border:none;border-radius:999px;padding:15px;
+ font-size:17px;font-weight:800;background:var(--accent);color:#fff}
+#pickconfirm:active{transform:scale(.98)}
+.pickpin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);
+ background:var(--accent);border:2.5px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.55)}
+.pickpin::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;
+ border-radius:50%;background:#fff;transform:translate(-50%,-50%)}
 #posterr{display:none;margin-top:14px;font-size:14px;font-weight:700;color:#ff8a75;line-height:1.6}
 #postsubmit{width:100%;margin-top:20px;border:none;border-radius:999px;padding:15px;
  font-size:17px;font-weight:800;background:var(--accent);color:#fff}
@@ -316,7 +340,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-17-4</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-17-5</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -359,6 +383,16 @@ body.cam #cam{display:block}
  <div id="mapnote">地図を表示できません。通信環境を確認してください。ピンの位置は表示しています。</div>
 </div>
 
+<div id="pickmapwrap">
+ <div id="pickmaphead">
+  <span id="pickmaptitle">場所を選ぶ</span>
+  <span id="pickmapsub">地図をタップするか、ピンを動かしてください</span>
+  <button id="pickmapclose" aria-label="場所選びをやめる">✕</button>
+ </div>
+ <div id="pickmap"></div>
+ <div id="pickmapfoot"><button id="pickconfirm">この場所にする</button></div>
+</div>
+
 <div id="erapick">
  <div class="eras" id="eras"></div>
  <input type="range" id="yr" min="1960" max="2010" step="5" value="1980">
@@ -393,7 +427,7 @@ body.cam #cam{display:block}
   <button id="demo">広小路にいるつもり</button>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-17-4</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-17-5</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。</div>
 </div>
 
@@ -428,7 +462,14 @@ body.cam #cam{display:block}
     <button id="pfcert0" class="on">自分で通っていた</button>
     <button id="pfcert1">聞いた話</button>
    </div></div>
-  <div id="postloc">いまいる場所として登録されます。</div>
+  <div class="frow"><label>場所の決め方</label>
+   <div class="seg" style="display:inline-flex">
+    <button id="pfmodecur" class="on">現在地</button>
+    <button id="pfmodemap">地図で選ぶ</button>
+   </div>
+   <div id="postloc">場所：現在地（いまいる場所として登録されます）</div>
+   <button id="pfpickagain">地図で選び直す</button>
+  </div>
   <div id="posterr"></div>
   <button id="postsubmit">投稿する</button>
  </div>
@@ -853,7 +894,8 @@ function fillDetail(){
  if(d.notes)rows.push(["備考",d.notes]);
  if(d.posted){
   if(d.cert)rows.push(["情報の確かさ",d.cert]);
-  rows.push(["場所の精度","投稿した場所"]);
+  rows.push(["場所の精度",(d.locsrc=="map"||d.prec=="地図で選んだ場所")?
+   "地図で選んだ場所":"投稿した場所"]);
  }else{
   rows.push(["場所の精度",d.prec=="住所"?"住所まで":(d.prec=="町名"?"町名まで（おおよそ）":"地区のおおよそ")]);
  }
@@ -1172,6 +1214,79 @@ $("pfcert0").onclick=function(){pfCert="自分で通っていた";
  $("pfcert0").className="on"; $("pfcert1").className="";};
 $("pfcert1").onclick=function(){pfCert="聞いた話";
  $("pfcert1").className="on"; $("pfcert0").className="";};
+/* 投稿場所: 現在地か、地図で選んだ場所か */
+var pfLocMode="current", pfPicked=null;
+function renderPostLoc(){
+ $("pfmodecur").className=(pfLocMode=="current"?"on":"");
+ $("pfmodemap").className=(pfLocMode=="map"?"on":"");
+ $("pfpickagain").className=(pfLocMode=="map"&&pfPicked)?"show":"";
+ if(pfLocMode=="map"){
+  $("postloc").textContent=pfPicked?
+   "場所：地図で選んだ場所（ピンの位置として登録されます）":
+   "場所：地図で選ぶ（まだ選ばれていません）";
+ }else{
+  $("postloc").textContent=pos?
+   (demo?"場所：現在地（「広小路にいるつもり」の場所として登録されます）"
+        :"場所：現在地（いまいる場所として登録されます）")
+   :"場所：現在地（現在地が取れていないため、このままでは投稿できません。地図で選ぶこともできます）";
+ }
+}
+$("pfmodecur").onclick=function(){pfLocMode="current";postErr("");renderPostLoc();};
+$("pfmodemap").onclick=function(){openPickMap();};
+$("pfpickagain").onclick=function(){openPickMap();};
+/* 地図で場所を選ぶ。確定するまでは pfPickTemp に置き、
+   「この場所にする」で pfPicked に移す。やめたら元の決め方に戻る */
+var pickMap=null, pickMarker=null, pickMe=null, pfPickTemp=null;
+var AKITA_CENTER={lat:39.7167,lon:140.1201};
+function openPickMap(){
+ if(typeof L==="undefined"){
+  postErr("地図を表示できません。通信環境を確認してください。");
+  return;
+ }
+ var start=pfPicked||pos||AKITA_CENTER;
+ pfPickTemp={lat:start.lat,lon:start.lon};
+ $("pickmapwrap").className="open";
+ if(!pickMap){
+  pickMap=L.map("pickmap",{zoomControl:true,attributionControl:true});
+  pickMap.attributionControl.setPrefix(false);
+  tileLayer().addTo(pickMap);
+  pickMap.on("click",function(e){
+   pfPickTemp={lat:e.latlng.lat,lon:e.latlng.lng};
+   if(pickMarker)pickMarker.setLatLng(e.latlng);
+  });
+ }
+ setTimeout(function(){
+  pickMap.invalidateSize();
+  pickMap.setView([start.lat,start.lon],pfPicked?17:16);
+  if(pickMe){pickMap.removeLayer(pickMe);pickMe=null;}
+  if(pos){
+   pickMe=L.circleMarker([pos.lat,pos.lon],{radius:7,color:"#fff",weight:2.5,
+    fillColor:"#2f7bff",fillOpacity:1,interactive:false}).addTo(pickMap);
+  }
+  if(pickMarker)pickMap.removeLayer(pickMarker);
+  pickMarker=L.marker([start.lat,start.lon],{draggable:true,
+   icon:L.divIcon({className:"",html:'<div class="pickpin"></div>',
+    iconSize:[26,26],iconAnchor:[13,24]})}).addTo(pickMap);
+  pickMarker.on("dragend",function(){
+   var ll=pickMarker.getLatLng();
+   pfPickTemp={lat:ll.lat,lon:ll.lng};
+  });
+ },60);
+}
+function closePickMap(confirmed){
+ $("pickmapwrap").className="";
+ if(confirmed&&pfPickTemp){
+  pfPicked={lat:pfPickTemp.lat,lon:pfPickTemp.lon};
+  pfLocMode="map"; postErr("");
+ }else if(!pfPicked){
+  /* 選ばずにやめたら現在地に戻す */
+  pfLocMode="current";
+ }
+ pfPickTemp=null;
+ renderPostLoc();
+}
+$("pickconfirm").onclick=function(){closePickMap(true);};
+$("pickmapclose").onclick=function(){closePickMap(false);};
 function postErr(msg){
  var e=$("posterr"); e.textContent=msg; e.style.display=msg?"block":"none";
 }
@@ -1179,10 +1294,8 @@ $("postopen").onclick=function(){
  $("postformbody").style.display="block";
  $("postdone").style.display="none";
  postErr("");
- $("postloc").textContent=pos?
-  (demo?"「広小路にいるつもり」の場所（木内百貨店前）として登録されます。"
-       :"いまいる場所として登録されます。")
-  :"現在地が取れていないため、いまは投稿できません。位置情報を許可して、場所が表示されてからお試しください。";
+ pfLocMode="current"; pfPicked=null; pfPickTemp=null;
+ renderPostLoc();
  showSheet("postform");
  $("postform").scrollTop=0;
 };
@@ -1212,10 +1325,17 @@ $("postsubmit").onclick=function(){
  var name=$("pfname").value.trim(), cat=$("pfcat").value,
      decade=$("pfdecade").value, loc=$("pfloc").value.trim(),
      memo=$("pfmemo").value.trim();
- if(!pos){
-  postErr("現在地が取れていないため投稿できません。位置情報を許可して、場所が表示されてからお試しください。");
+ var useMap=(pfLocMode=="map"&&pfPicked);
+ if(pfLocMode=="map"&&!pfPicked){
+  postErr("地図で場所を選んでください。");
   return;
  }
+ if(!useMap&&!pos){
+  postErr("現在地が取れていないため投稿できません。位置情報を許可するか、「地図で選ぶ」で場所を選んでください。");
+  return;
+ }
+ var postLat=useMap?pfPicked.lat:pos.lat;
+ var postLon=useMap?pfPicked.lon:pos.lon;
  if(name.length<2||!cat||!decade){
   postErr("名前・業種・年代を入力してください（名前は2文字以上）。");
   return;
@@ -1226,14 +1346,16 @@ $("postsubmit").onclick=function(){
  }
  var y=parseInt(decade,10);
  var post={id:"p"+Date.now(),name:name,cat:cat,district:"投稿",
-  loc:loc||"投稿した場所",period:y+"年代",current:"",notes:memo,
-  cert:pfCert,lat:pos.lat,lon:pos.lon,prec:"投稿地点",
+  loc:loc||(useMap?"地図で選んだ場所":"投稿した場所"),period:y+"年代",current:"",notes:memo,
+  cert:pfCert,lat:postLat,lon:postLon,
+  prec:useMap?"地図で選んだ場所":"投稿地点",locsrc:useMap?"map":"current",
   start:y,end:y+9,posted:true};
  posts.push(post); savePosts();
  if(!showPosts){showPosts=true;
   try{Android.setSetting("showposts","1");}catch(e){} renderToggle();}
  $("pfname").value=""; $("pfcat").value=""; $("pfdecade").value="";
  $("pfloc").value=""; $("pfmemo").value=""; postErr("");
+ pfLocMode="current"; pfPicked=null; renderPostLoc();
  renderPostList();
  rebuild(false);
  for(var i=0;i<list.length;i++)if(list[i].d.id===post.id){idx=i;render();break;}
@@ -1419,7 +1541,8 @@ $("bigmapclose").onclick=closeBigMap;
  },{passive:true});
 });
 window.onresize=function(){updateCompass();layoutMarkers();positionMarkers();
- if(miniMap)miniMap.invalidateSize(); if(bigMap)bigMap.invalidateSize();};
+ if(miniMap)miniMap.invalidateSize(); if(bigMap)bigMap.invalidateSize();
+ if(pickMap)pickMap.invalidateSize();};
 setDemoUI();
 render();
 /* データ読み込み（単体ファイル版では埋め込み済み） */
