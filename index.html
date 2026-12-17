@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-17-1">
+<meta name="mukashi-version" content="v2026-12-17-2">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -125,17 +125,19 @@ button{font-family:inherit;cursor:pointer;color:#fff}
  border:none;background:none;color:var(--accent);text-align:left;
  text-shadow:0 1px 6px rgba(0,0,0,.9)}
 
-/* 候補の前後記号（枠なし、記号だけを小さく浮かべる） */
-.navbtn{position:fixed;top:56%;transform:translateY(-50%);z-index:12;
+/* 候補の前後記号：詳細シートの左右にだけ出す（AR画面には出さない）。
+   シートは下から上がるので、シート内の高さに合わせて下から配置し、
+   横位置はシート幅（最大560px）の左右端に合わせる */
+.navbtn{position:fixed;bottom:20dvh;transform:translateY(50%);z-index:32;
  display:none;border:none;background:none;padding:22px 8px;
  font-size:34px;line-height:1;font-weight:400;color:rgba(255,255,255,.92);
  text-shadow:0 1px 8px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.7);
  transition:opacity .25s;touch-action:manipulation}
 .navbtn.show{display:block}
 .navbtn.dim{opacity:.16}
-.navbtn:active{transform:translateY(-50%) scale(.92)}
-#navprev{left:0}
-#navnext{right:0}
+.navbtn:active{transform:translateY(50%) scale(.92)}
+#navprev{left:max(0px,calc(50% - 280px))}
+#navnext{right:max(0px,calc(50% - 280px))}
 
 /* ヒント */
 #hint{position:absolute;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);
@@ -282,7 +284,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-17-1</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-17-2</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -345,7 +347,7 @@ body.cam #cam{display:block}
   <button id="demo">広小路にいるつもり</button>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-17-1</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-17-2</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。Google検索のリンクを押したときだけ外部サイトへ接続します。</div>
 </div>
 
@@ -765,11 +767,13 @@ function showSheet(id){
  $("detail").className="sheet"+(id=="detail"?" open":"");
  $("settings").className="sheet"+(id=="settings"?" open":"");
  $("postform").className="sheet"+(id=="postform"?" open":"");
+ updateNav();
 }
 function closeSheets(){
  openSheet=null; $("backdrop").className="";
  $("detail").className="sheet"; $("settings").className="sheet";
  $("postform").className="sheet";
+ updateNav();
 }
 $("backdrop").onclick=closeSheets;
 $("gear").onclick=function(){renderPostList();showSheet("settings");};
@@ -932,7 +936,8 @@ function applyFs(){
  [0,1,2].forEach(function(k){$("fs"+k).className=(k===fs?"on":"");});
 }
 function updateNav(){
- var show=!!(pos&&list.length>1);
+ /* ◁▷は詳細シートを開いているときだけ表示する */
+ var show=!!(openSheet=="detail"&&pos&&list.length>1);
  var prev=$("navprev"), next=$("navnext");
  prev.className="navbtn"+(show?" show":"")+((show&&idx<=0)?" dim":"");
  next.className="navbtn"+(show?" show":"")+((show&&idx>=list.length-1)?" dim":"");

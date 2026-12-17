@@ -1,7 +1,7 @@
-/* 秋田の、むかし ウェブ版 service worker v7
+/* 秋田の、むかし ウェブ版 service worker v8
    画面(index)はネットワーク優先で、更新が確実に届くようにする。
    オフライン時はキャッシュで開く。 */
-var CACHE = "mukashi-web-v7";
+var CACHE = "mukashi-web-v8";
 var ASSETS = ["./", "index.html", "data.json", "manifest.webmanifest",
               "icon-180.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", function(e){
