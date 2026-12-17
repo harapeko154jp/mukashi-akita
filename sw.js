@@ -1,9 +1,9 @@
-/* 秋田の、むかし ウェブ版 service worker v12
+/* 秋田の、むかし ウェブ版 service worker v13
    地図タイル（tile.openstreetmap.org）は容量のためキャッシュしない。
    Leaflet同梱ファイルはキャッシュ対象に入れる。
    画面(index)はネットワーク優先で、更新が確実に届くようにする。
    オフライン時はキャッシュで開く。 */
-var CACHE = "mukashi-web-v12";
+var CACHE = "mukashi-web-v13";
 var ASSETS = ["./", "index.html", "data.json", "manifest.webmanifest",
               "leaflet.css", "leaflet.js",
               "icon-180.png", "icon-192.png", "icon-512.png"];

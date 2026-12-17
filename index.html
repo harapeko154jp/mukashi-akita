@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-18-1">
+<meta name="mukashi-version" content="v2026-12-18-2">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -219,170 +219,6 @@ button{font-family:inherit;cursor:pointer;color:#fff}
  padding:6px 13px;font-size:13px;color:rgba(255,255,255,.8)}
 #postnone{font-size:13px;color:var(--faint);padding:10px 0}
 
-
-/* いいね・レス（投稿の詳細シート内）。
-   共有サーバー設定時はサーバーへ、未設定（または自分の端末内投稿）は端末内に保存する */
-var socialTargetId=null;
-function socialMsg(msg){
- var e=$("socialmsg"); e.textContent=msg||"";
- e.style.display=msg?"block":"none";
-}
-function renderReplies(replies){
- var box=$("replylist"); box.innerHTML="";
- if(!replies.length){
-  var none=document.createElement("div"); none.id="replynone";
-  none.textContent="まだレスはありません。";
-  box.appendChild(none); return;
- }
- replies.forEach(function(r){
-  var el=document.createElement("div"); el.className="replyitem";
-  el.textContent=r.body;
-  if(r.created_at){
-   var sm=document.createElement("small");
-   sm.textContent=String(r.created_at).slice(0,16);
-   el.appendChild(sm);
-  }
-  box.appendChild(el);
- });
-}
-function renderSocial(d){
- var box=$("social");
- if(!d.posted){box.className=""; socialTargetId=null; return;}
- box.className="show";
- socialTargetId=d.id;
- socialMsg("");
- $("replyinput").value="";
- if(d.shared&&serverUrl){
-  $("likecount").textContent=d.like_count||0;
-  $("likebtn").className=d.liked?"on":"";
-  $("likebtn").setAttribute("aria-pressed",d.liked?"true":"false");
-  $("likebtn").firstChild.textContent=(d.liked?"♥":"♡")+" いいね ";
-  renderReplies([]);
-  var targetId=d.id;
-  apiCall("replies",{query:"post_id="+encodeURIComponent(d.server_id)})
-   .then(function(j){
-    if(socialTargetId!==targetId)return;
-    d.reply_count=(j.replies||[]).length;
-    renderReplies(j.replies||[]);
-   })
-   .catch(function(){
-    if(socialTargetId!==targetId)return;
-    socialMsg("レスを読み込めませんでした。通信環境を確認してください。");
-   });
- }else{
-  var so=socialOf(d.id);
-  $("likecount").textContent=so.likes||0;
-  $("likebtn").className=so.liked?"on":"";
-  $("likebtn").setAttribute("aria-pressed",so.liked?"true":"false");
-  $("likebtn").firstChild.textContent=(so.liked?"♥":"♡")+" いいね ";
-  renderReplies(so.replies);
- }
-}
-$("likebtn").onclick=function(){
- var cur=curItem(); if(!cur||!cur.d.posted)return;
- var d=cur.d;
- if(d.shared&&serverUrl){
-  apiCall("like",{body:{post_id:d.server_id,device_id:deviceId}})
-   .then(function(j){
-    d.liked=!!j.liked; d.like_count=j.like_count;
-    if(socialTargetId===d.id)renderSocialKeep(d);
-   })
-   .catch(function(e){socialMsg(e.message||"いいねを送れませんでした。");});
- }else{
-  var so=socialOf(d.id);
-  so.liked=!so.liked;
-  so.likes=Math.max(0,(so.likes||0)+(so.liked?1:-1));
-  saveSocial(); renderSocialKeep(d);
- }
-};
-/* レス入力を消さずにいいね表示だけ更新する */
-function renderSocialKeep(d){
- $("likecount").textContent=d.shared?(d.like_count||0):(socialOf(d.id).likes||0);
- var liked=d.shared?d.liked:socialOf(d.id).liked;
- $("likebtn").className=liked?"on":"";
- $("likebtn").setAttribute("aria-pressed",liked?"true":"false");
- $("likebtn").firstChild.textContent=(liked?"♥":"♡")+" いいね ";
-}
-$("replysend").onclick=function(){
- var cur=curItem(); if(!cur||!cur.d.posted)return;
- var d=cur.d, body=$("replyinput").value.trim();
- if(!body){socialMsg("レスを入力してください。");return;}
- if(violates([body])){
-  socialMsg("禁止事項に触れる内容が含まれているため投稿できません。内容を見直してください。");
-  return;
- }
- if(d.shared&&serverUrl){
-  $("replysend").disabled=true;
-  apiCall("reply",{body:{post_id:d.server_id,device_id:deviceId,body:body}})
-   .then(function(j){
-    $("replysend").disabled=false;
-    $("replyinput").value="";
-    if(j.status==="published"){
-     socialMsg("");
-     renderSocial(d);
-    }else{
-     socialMsg("ありがとうございます。確認後に公開されます。");
-    }
-   })
-   .catch(function(e){
-    $("replysend").disabled=false;
-    socialMsg(e.message||"レスを送れませんでした。");
-   });
- }else{
-  var so=socialOf(d.id);
-  so.replies.push({body:body,created_at:new Date().toISOString().slice(0,16).replace("T"," ")});
-  saveSocial();
-  $("replyinput").value="";
-  renderReplies(so.replies);
-  socialMsg(serverUrl?"この投稿はこの端末の中だけの投稿なので、レスもこの端末に保存しました。":"");
- }
-};
-$("replyinput").addEventListener("keydown",function(e){
- if(e.key==="Enter"){e.preventDefault();$("replysend").click();}
-});
-
-/* 共有サーバー設定と共有投稿の取得 */
-function renderServerSetting(){
- $("serverurl").value=serverUrl;
-}
-function loadSharedPosts(){
- if(!serverUrl){sharedPosts=[];return Promise.resolve();}
- return apiCall("posts",{query:"device_id="+encodeURIComponent(deviceId)})
-  .then(function(j){
-   sharedPosts=Array.isArray(j.posts)?j.posts:[];
-   rebuild(true);
-   if(openSheet==="detail")fillDetail();
-  })
-  .catch(function(){ /* 取れなくても端末内データで動く */ });
-}
-$("serversave").onclick=function(){
- var v=$("serverurl").value.trim();
- if(v&&!/^https?:\/\//i.test(v)){
-  $("servermsg").textContent="アドレスは https:// から始まる形で入力してください。";
-  return;
- }
- serverUrl=v.replace(/\/+$/,"");
- try{Android.setSetting("serverurl",serverUrl);}catch(e){}
- renderRadius();
- if(!serverUrl){
-  sharedPosts=[]; rebuild(false);
-  $("servermsg").textContent="未設定にしました。投稿・レス・いいねはこの端末の中だけで動きます。";
-  return;
- }
- $("servermsg").textContent="接続を確認しています…";
- apiCall("posts",{query:"device_id="+encodeURIComponent(deviceId)})
-  .then(function(j){
-   sharedPosts=Array.isArray(j.posts)?j.posts:[];
-   rebuild(false);
-   $("servermsg").textContent="接続できました。共有投稿 "+sharedPosts.length+"件を表示しています。";
-  })
-  .catch(function(e){
-   $("servermsg").textContent="接続できませんでした。アドレスと通信環境を確認してください。"
-    +"（"+(e.message||"エラー")+"）";
-  });
-};
-renderServerSetting();
-
 /* 投稿フォーム */
 #postform{max-height:88dvh}
 #postform h2{font-size:20px;margin:0 0 8px;font-weight:800}
@@ -533,7 +369,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-18-1</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-18-2</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -634,7 +470,7 @@ body.cam #cam{display:block}
   <div id="servermsg">投稿・レス・いいねをみんなで見られるサーバーのアドレス。空欄ならこの端末の中だけで動きます。</div>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-18-1</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-18-2</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。</div>
 </div>
 
@@ -1833,6 +1669,169 @@ $("bigmapclose").onclick=closeBigMap;
 window.onresize=function(){updateCompass();layoutMarkers();positionMarkers();
  if(miniMap)miniMap.invalidateSize(); if(bigMap)bigMap.invalidateSize();
  if(pickMap)pickMap.invalidateSize();};
+/* いいね・レス（投稿の詳細シート内）。
+   共有サーバー設定時はサーバーへ、未設定（または自分の端末内投稿）は端末内に保存する */
+var socialTargetId=null;
+function socialMsg(msg){
+ var e=$("socialmsg"); e.textContent=msg||"";
+ e.style.display=msg?"block":"none";
+}
+function renderReplies(replies){
+ var box=$("replylist"); box.innerHTML="";
+ if(!replies.length){
+  var none=document.createElement("div"); none.id="replynone";
+  none.textContent="まだレスはありません。";
+  box.appendChild(none); return;
+ }
+ replies.forEach(function(r){
+  var el=document.createElement("div"); el.className="replyitem";
+  el.textContent=r.body;
+  if(r.created_at){
+   var sm=document.createElement("small");
+   sm.textContent=String(r.created_at).slice(0,16);
+   el.appendChild(sm);
+  }
+  box.appendChild(el);
+ });
+}
+function renderSocial(d){
+ var box=$("social");
+ if(!d.posted){box.className=""; socialTargetId=null; return;}
+ box.className="show";
+ socialTargetId=d.id;
+ socialMsg("");
+ $("replyinput").value="";
+ if(d.shared&&serverUrl){
+  $("likecount").textContent=d.like_count||0;
+  $("likebtn").className=d.liked?"on":"";
+  $("likebtn").setAttribute("aria-pressed",d.liked?"true":"false");
+  $("likebtn").firstChild.textContent=(d.liked?"♥":"♡")+" いいね ";
+  renderReplies([]);
+  var targetId=d.id;
+  apiCall("replies",{query:"post_id="+encodeURIComponent(d.server_id)})
+   .then(function(j){
+    if(socialTargetId!==targetId)return;
+    d.reply_count=(j.replies||[]).length;
+    renderReplies(j.replies||[]);
+   })
+   .catch(function(){
+    if(socialTargetId!==targetId)return;
+    socialMsg("レスを読み込めませんでした。通信環境を確認してください。");
+   });
+ }else{
+  var so=socialOf(d.id);
+  $("likecount").textContent=so.likes||0;
+  $("likebtn").className=so.liked?"on":"";
+  $("likebtn").setAttribute("aria-pressed",so.liked?"true":"false");
+  $("likebtn").firstChild.textContent=(so.liked?"♥":"♡")+" いいね ";
+  renderReplies(so.replies);
+ }
+}
+$("likebtn").onclick=function(){
+ var cur=curItem(); if(!cur||!cur.d.posted)return;
+ var d=cur.d;
+ if(d.shared&&serverUrl){
+  apiCall("like",{body:{post_id:d.server_id,device_id:deviceId}})
+   .then(function(j){
+    d.liked=!!j.liked; d.like_count=j.like_count;
+    if(socialTargetId===d.id)renderSocialKeep(d);
+   })
+   .catch(function(e){socialMsg(e.message||"いいねを送れませんでした。");});
+ }else{
+  var so=socialOf(d.id);
+  so.liked=!so.liked;
+  so.likes=Math.max(0,(so.likes||0)+(so.liked?1:-1));
+  saveSocial(); renderSocialKeep(d);
+ }
+};
+/* レス入力を消さずにいいね表示だけ更新する */
+function renderSocialKeep(d){
+ $("likecount").textContent=d.shared?(d.like_count||0):(socialOf(d.id).likes||0);
+ var liked=d.shared?d.liked:socialOf(d.id).liked;
+ $("likebtn").className=liked?"on":"";
+ $("likebtn").setAttribute("aria-pressed",liked?"true":"false");
+ $("likebtn").firstChild.textContent=(liked?"♥":"♡")+" いいね ";
+}
+$("replysend").onclick=function(){
+ var cur=curItem(); if(!cur||!cur.d.posted)return;
+ var d=cur.d, body=$("replyinput").value.trim();
+ if(!body){socialMsg("レスを入力してください。");return;}
+ if(violates([body])){
+  socialMsg("禁止事項に触れる内容が含まれているため投稿できません。内容を見直してください。");
+  return;
+ }
+ if(d.shared&&serverUrl){
+  $("replysend").disabled=true;
+  apiCall("reply",{body:{post_id:d.server_id,device_id:deviceId,body:body}})
+   .then(function(j){
+    $("replysend").disabled=false;
+    $("replyinput").value="";
+    if(j.status==="published"){
+     socialMsg("");
+     renderSocial(d);
+    }else{
+     socialMsg("ありがとうございます。確認後に公開されます。");
+    }
+   })
+   .catch(function(e){
+    $("replysend").disabled=false;
+    socialMsg(e.message||"レスを送れませんでした。");
+   });
+ }else{
+  var so=socialOf(d.id);
+  so.replies.push({body:body,created_at:new Date().toISOString().slice(0,16).replace("T"," ")});
+  saveSocial();
+  $("replyinput").value="";
+  renderReplies(so.replies);
+  socialMsg(serverUrl?"この投稿はこの端末の中だけの投稿なので、レスもこの端末に保存しました。":"");
+ }
+};
+$("replyinput").addEventListener("keydown",function(e){
+ if(e.key==="Enter"){e.preventDefault();$("replysend").click();}
+});
+
+/* 共有サーバー設定と共有投稿の取得 */
+function renderServerSetting(){
+ $("serverurl").value=serverUrl;
+}
+function loadSharedPosts(){
+ if(!serverUrl){sharedPosts=[];return Promise.resolve();}
+ return apiCall("posts",{query:"device_id="+encodeURIComponent(deviceId)})
+  .then(function(j){
+   sharedPosts=Array.isArray(j.posts)?j.posts:[];
+   rebuild(true);
+   if(openSheet==="detail")fillDetail();
+  })
+  .catch(function(){ /* 取れなくても端末内データで動く */ });
+}
+$("serversave").onclick=function(){
+ var v=$("serverurl").value.trim();
+ if(v&&!/^https?:\/\//i.test(v)){
+  $("servermsg").textContent="アドレスは https:// から始まる形で入力してください。";
+  return;
+ }
+ serverUrl=v.replace(/\/+$/,"");
+ try{Android.setSetting("serverurl",serverUrl);}catch(e){}
+ renderRadius();
+ if(!serverUrl){
+  sharedPosts=[]; rebuild(false);
+  $("servermsg").textContent="未設定にしました。投稿・レス・いいねはこの端末の中だけで動きます。";
+  return;
+ }
+ $("servermsg").textContent="接続を確認しています…";
+ apiCall("posts",{query:"device_id="+encodeURIComponent(deviceId)})
+  .then(function(j){
+   sharedPosts=Array.isArray(j.posts)?j.posts:[];
+   rebuild(false);
+   $("servermsg").textContent="接続できました。共有投稿 "+sharedPosts.length+"件を表示しています。";
+  })
+  .catch(function(e){
+   $("servermsg").textContent="接続できませんでした。アドレスと通信環境を確認してください。"
+    +"（"+(e.message||"エラー")+"）";
+  });
+};
+renderServerSetting();
+
 setDemoUI();
 render();
 loadSharedPosts();
