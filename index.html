@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-18-2">
+<meta name="mukashi-version" content="v2026-12-18-3">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -369,7 +369,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-18-2</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-18-3</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -470,7 +470,7 @@ body.cam #cam{display:block}
   <div id="servermsg">投稿・レス・いいねをみんなで見られるサーバーのアドレス。空欄ならこの端末の中だけで動きます。</div>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-18-2</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-18-3</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。</div>
 </div>
 
@@ -871,6 +871,19 @@ function signedDiff(a,b){return ((a-b+540)%360)-180;}
 function fmtDist(m){return m<1000?(Math.max(10,Math.round(m/10)*10)+"m"):((m/1000).toFixed(1)+"km");}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
 function curItem(){return list.length?list[idx%list.length]:null;}
+/* 地図で検索範囲外の投稿を開いたときの詳細表示用（AR候補 list には混ぜない） */
+var detailOverride=null;
+function detailItem(){return detailOverride||curItem();}
+/* 表示対象の投稿すべて（自分の投稿＋共有投稿、重複除去）。
+   地図では距離・年代の制限なしにピンを出す。トグルOFFなら出さない */
+function allPosts(){
+ if(!showPosts)return [];
+ var sharedIds={};
+ sharedPosts.forEach(function(p){sharedIds[p.id]=true;});
+ return posts.filter(function(p){return !sharedIds[p.id];})
+  .concat(sharedPosts)
+  .filter(function(p){return isFinite(p.lat)&&isFinite(p.lon);});
+}
 function setCard(key){
  var el=$("cardbody");
  if(el.getAttribute("data-k")!==key){el.setAttribute("data-k",key);
@@ -934,7 +947,7 @@ function showSheet(id){
  updateNav();
 }
 function closeSheets(){
- openSheet=null; $("backdrop").className="";
+ openSheet=null; detailOverride=null; $("backdrop").className="";
  $("detail").className="sheet"; $("settings").className="sheet";
  $("postform").className="sheet";
  updateNav();
@@ -961,10 +974,13 @@ function searchUrl(d){
  return "https://www.google.com/search?q="+encodeURIComponent(q);
 }
 function fillDetail(){
- var cur=curItem(); if(!cur)return;
+ var cur=detailItem(); if(!cur)return;
  var d=cur.d, dir=DIRS[Math.round(cur.br/45)%8];
  $("dname").textContent=d.name;
- $("dsub").textContent=dir+" "+fmtDist(cur.m)+"　·　"+yr+"年頃"+(d.posted?"　·　投稿":"");
+ /* 範囲外の投稿は年代設定と合わないことがあるので、時期は投稿の年代で示す */
+ $("dsub").textContent=detailOverride?
+  (dir+" "+fmtDist(cur.m)+"　·　"+(d.period||"投稿")+"　·　投稿")
+  :(dir+" "+fmtDist(cur.m)+"　·　"+yr+"年頃"+(d.posted?"　·　投稿":""));
  var rows=[["業種",d.cat],["場所",d.district+"｜"+d.loc],["時期",d.period]];
  if(d.current)rows.push(["いまは",d.current]);
  if(d.notes)rows.push(["備考",d.notes]);
@@ -986,10 +1002,7 @@ function fillDetail(){
 function rebuild(keepIdx){
  list=[]; nearest=null;
  if(!pos){render();return;}
- var sharedIds={};
- sharedPosts.forEach(function(p){sharedIds[p.id]=true;});
- var localPosts=posts.filter(function(p){return !sharedIds[p.id];});
- var src=showPosts?DATA.concat(localPosts).concat(sharedPosts):DATA;
+ var src=DATA.concat(allPosts());
  for(var i=0;i<src.length;i++){var d=src[i];
   if(d.start<=yr&&yr<=d.end){
    var m=distM(pos.lat,pos.lon,d.lat,d.lon), br=bearing(pos.lat,pos.lon,d.lat,d.lon);
@@ -1106,14 +1119,14 @@ function applyFs(){
 }
 function updateNav(){
  /* ◁▷は詳細シートを開いているときだけ表示する */
- var show=!!(openSheet=="detail"&&pos&&list.length>1);
+ var show=!!(openSheet=="detail"&&!detailOverride&&pos&&list.length>1);
  var prev=$("navprev"), next=$("navnext");
  prev.className="navbtn"+(show?" show":"")+((show&&idx<=0)?" dim":"");
  next.className="navbtn"+(show?" show":"")+((show&&idx>=list.length-1)?" dim":"");
  $("detail").className="sheet"+(openSheet=="detail"?" open":"")+(show?" hasnav":"");
 }
 function navigate(dir){
- if(!list.length)return;
+ if(detailOverride||!list.length)return;
  var ni=Math.max(0,Math.min(list.length-1,idx+dir));
  if(ni===idx){updateNav();return;}
  idx=ni; render();
@@ -1226,7 +1239,7 @@ function renderRadius(){
  [100,300,500].forEach(function(r){
   $("rad"+r).className=(r===radius?"on":"");
  });
- $("radiusnote").textContent="候補は"+radius+"m以内。年代と場所は推定を含みます。"+
+ $("radiusnote").textContent="候補は"+radius+"m以内。投稿は地図では範囲外でも表示されます。年代と場所は推定を含みます。"+
   (serverUrl?"投稿・レス・いいねは共有サーバーに送られ、確認後に公開されます。"
             :"投稿・レス・いいねはこの端末の中だけに保存されます。")+
   "外部へ接続するのは、地図の表示"+(serverUrl?"、共有サーバーへの送受信":"")+
@@ -1296,7 +1309,7 @@ $("gsearch").onclick=function(e){
  /* ウェブ版は target=_blank で新しいタブに開く */
 };
 $("ddel").onclick=function(){
- var cur=curItem();
+ var cur=detailItem();
  if(cur&&cur.d.posted)deletePost(cur.d.id);
 };
 
@@ -1492,7 +1505,9 @@ $("postsubmit").onclick=function(){
 
 /* 地図（OpenStreetMapタイル＋Leaflet同梱）。
    小さな地図は現在位置中心・操作なし、タップで大きな地図を開く。
-   ピンは年代・距離・投稿トグルの絞り込み結果（list）をそのまま表示する。
+   既存データのピンは年代・距離の絞り込み結果（list）を表示する。
+   投稿のピンは大きな地図では距離・年代に関係なく常に出す
+   （投稿トグルOFFのときだけ出さない）。AR候補には混ぜない。
    タイルが取れない（オフライン等）ときは背景だけになり、他機能はそのまま動く */
 var miniMap=null, bigMap=null, miniPins=null, bigPins=null;
 var miniMe=null, bigMe=null, miniRange=null, bigRange=null;
@@ -1517,25 +1532,47 @@ function rangeCircle(map){
  return L.circle([pos.lat,pos.lon],{radius:radius,color:"rgba(228,87,61,.55)",
   weight:1,fillColor:"#e4573d",fillOpacity:.05,interactive:false}).addTo(map);
 }
-function pinStyle(sel,big){
- return {radius:sel?(big?10:7):(big?6:4),
-  color:sel?"#fff":"rgba(20,20,24,.85)",weight:sel?2.5:1.2,
-  fillColor:sel?"#e4573d":"#ffffff",fillOpacity:.95};
+function pinStyle(sel,big,posted){
+ if(sel)return {radius:big?10:7,color:"#fff",weight:2.5,
+  fillColor:"#e4573d",fillOpacity:.95};
+ /* 投稿は薄い朱色＋濃い縁で、既存データ（白）と選択中（濃い朱色・大）と区別する */
+ if(posted)return {radius:big?8:5,color:"#7a2415",weight:1.6,
+  fillColor:"#f59a7d",fillOpacity:.95};
+ return {radius:big?6:4,color:"rgba(20,20,24,.85)",weight:1.2,
+  fillColor:"#ffffff",fillOpacity:.95};
 }
 function buildPins(map,big){
  var group=L.layerGroup().addTo(map), pins=[];
+ var inList={};
  list.forEach(function(cur,i){
-  var sel=(i===idx);
+  if(cur.d.id)inList[cur.d.id]=true;
+  var sel=(i===idx&&!detailOverride);
   var pin=L.circleMarker([cur.d.lat,cur.d.lon],
-   Object.assign(pinStyle(sel,big),
+   Object.assign(pinStyle(sel,big,!!cur.d.posted),
     {bubblingMouseEvents:false,interactive:big}));
   if(big){
    pin.on("click",(function(k){return function(){
-    idx=k; render(); closeBigMap(); fillDetail(); showSheet("detail");
+    detailOverride=null; idx=k; render(); closeBigMap(); fillDetail(); showSheet("detail");
    };})(i));
   }
-  pin.addTo(group); pins.push(pin);
+  pin.addTo(group); pins.push({pin:pin,i:i,posted:!!cur.d.posted});
  });
+ if(big){
+  /* 検索範囲（距離・年代）の外にある投稿も、大きな地図では常に出す */
+  allPosts().forEach(function(d){
+   if(d.id&&inList[d.id])return;
+   var pin=L.circleMarker([d.lat,d.lon],
+    Object.assign(pinStyle(false,true,true),
+     {bubblingMouseEvents:false,interactive:true}));
+   pin.on("click",(function(dd){return function(){
+    detailOverride={d:dd,
+     m:distM(pos.lat,pos.lon,dd.lat,dd.lon),
+     br:bearing(pos.lat,pos.lon,dd.lat,dd.lon)};
+    closeBigMap(); fillDetail(); showSheet("detail");
+   };})(d));
+   pin.addTo(group); pins.push({pin:pin,i:-1,posted:true});
+  });
+ }
  return {group:group,pins:pins};
 }
 function ensureMiniMap(){
@@ -1560,7 +1597,9 @@ function ensureBigMap(){
  mapSig="";
 }
 function restylePins(pins,big){
- pins.forEach(function(pin,i){pin.setStyle(pinStyle(i===idx,big));});
+ pins.forEach(function(e){
+  e.pin.setStyle(pinStyle(e.i>=0&&e.i===idx&&!detailOverride,big,e.posted));
+ });
 }
 function updateMaps(){
  var wrap=$("minimapwrap");
@@ -1572,7 +1611,8 @@ function updateMaps(){
  miniMe.setLatLng([pos.lat,pos.lon]);
  miniRange.setLatLng([pos.lat,pos.lon]); miniRange.setRadius(radius);
  var sig=yr+"|"+radius+"|"+(showPosts?1:0)+"|"+
-  list.map(function(c){return c.d.id||c.d.name;}).join(",");
+  list.map(function(c){return c.d.id||c.d.name;}).join(",")+"|P:"+
+  allPosts().map(function(d){return (d.id||d.name)+"@"+d.lat+","+d.lon;}).join(",");
  if(sig!==mapSig){
   mapSig=sig;
   if(miniPins)miniMap.removeLayer(miniPins.group);
@@ -1591,7 +1631,9 @@ function updateMaps(){
   bigMe.setLatLng([pos.lat,pos.lon]);
   bigRange.setLatLng([pos.lat,pos.lon]); bigRange.setRadius(radius);
  }
- $("bigmapsub").textContent=yr+"年頃　·　"+radius+"m以内　·　"+list.length+"件";
+ var nPosts=allPosts().length;
+ $("bigmapsub").textContent=yr+"年頃　·　"+radius+"m以内　·　"+list.length+"件"+
+  (nPosts?"　·　投稿"+nPosts+"件（範囲外も表示）":"");
 }
 function mapFollow(){
  if(!pos)return;
@@ -1614,8 +1656,14 @@ function openBigMap(){
  updateMaps();
  setTimeout(function(){
   bigMap.invalidateSize();
-  if(list.length){
-   var pts=[[pos.lat,pos.lon]].concat(list.map(function(c){return [c.d.lat,c.d.lon];}));
+  var pts=[[pos.lat,pos.lon]]
+   .concat(list.map(function(c){return [c.d.lat,c.d.lon];}))
+   /* 投稿も収まる範囲に合わせる。ただし10kmより遠い投稿まで入れると
+      縮尺が小さくなりすぎるので、その分は地図を引いて見る形にする */
+   .concat(allPosts()
+    .filter(function(d){return distM(pos.lat,pos.lon,d.lat,d.lon)<=10000;})
+    .map(function(d){return [d.lat,d.lon];}));
+  if(pts.length>1){
    bigMap.fitBounds(pts,{padding:[36,36],maxZoom:17});
   }else{
    bigMap.setView([pos.lat,pos.lon],16);
@@ -1728,7 +1776,7 @@ function renderSocial(d){
  }
 }
 $("likebtn").onclick=function(){
- var cur=curItem(); if(!cur||!cur.d.posted)return;
+ var cur=detailItem(); if(!cur||!cur.d.posted)return;
  var d=cur.d;
  if(d.shared&&serverUrl){
   apiCall("like",{body:{post_id:d.server_id,device_id:deviceId}})
@@ -1753,7 +1801,7 @@ function renderSocialKeep(d){
  $("likebtn").firstChild.textContent=(liked?"♥":"♡")+" いいね ";
 }
 $("replysend").onclick=function(){
- var cur=curItem(); if(!cur||!cur.d.posted)return;
+ var cur=detailItem(); if(!cur||!cur.d.posted)return;
  var d=cur.d, body=$("replyinput").value.trim();
  if(!body){socialMsg("レスを入力してください。");return;}
  if(violates([body])){
