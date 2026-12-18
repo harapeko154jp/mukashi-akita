@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-18-7">
+<meta name="mukashi-version" content="v2026-12-18-8">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -132,6 +132,11 @@ button{font-family:inherit;cursor:pointer;color:#fff}
  touch-action:manipulation}
 #arsocial button.on{color:var(--accent)}
 #arsocial button:active{transform:scale(.96)}
+#arsocial button:disabled{opacity:.55}
+.memoicon{width:17px;height:17px;vertical-align:-3px;margin-right:5px;
+ fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#arsocialmsg{display:none;font-size:13px;font-weight:700;color:#ff8a75;line-height:1.5;
+ text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.7)}
 /* 最下部のアフィリエイト用スペース（今は空。表示物は置かない） */
 #adspace{position:fixed;left:0;right:0;bottom:0;z-index:2;pointer-events:none;
  height:calc(var(--adspace) + env(safe-area-inset-bottom))}
@@ -279,14 +284,6 @@ button{font-family:inherit;cursor:pointer;color:#fff}
  padding:11px 30px;font-size:15px;font-weight:600}
 #ddel{display:none;margin-top:22px;border:1px solid var(--line);background:transparent;
  border-radius:999px;padding:9px 18px;font-size:14px;color:rgba(255,255,255,.85)}
-/* いいね・コメント入口（詳細シート内）。コメント自体は専用画面で行う */
-#social{display:none;margin-top:20px;border-top:1px solid rgba(255,255,255,.08);padding-top:16px}
-#social.show{display:block}
-#socialrow{display:flex;gap:10px;flex-wrap:wrap}
-#likebtn,#commentopen{border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:999px;
- padding:9px 18px;font-size:15px;font-weight:700;color:rgba(255,255,255,.85)}
-#likebtn.on{color:#fff;border-color:var(--accent);background:rgba(228,87,61,.32)}
-#likebtn:active,#commentopen:active{transform:scale(.96)}
 /* コメント専用画面（YouTubeショートのコメント欄のイメージ）。
    下から上がるシートで、見出し・スクロールする一覧・最下部に固定した入力欄 */
 #commentsheet{position:fixed;left:50%;bottom:0;z-index:34;width:min(560px,100vw);
@@ -320,7 +317,7 @@ button{font-family:inherit;cursor:pointer;color:#fff}
 #replysend{flex:none;border:none;border-radius:999px;padding:11px 20px;
  font-size:15px;font-weight:800;background:var(--accent);color:#fff}
 #replysend:active{transform:scale(.96)}
-#socialmsg,#commentmsg{display:none;margin-top:10px;font-size:13px;color:rgba(255,255,255,.75);line-height:1.6}
+#commentmsg{display:none;margin-top:10px;font-size:13px;color:rgba(255,255,255,.75);line-height:1.6}
 #commentmsg{margin:0 0 8px}
 /* 共有サーバー設定 */
 #serverrow{flex-wrap:wrap}
@@ -404,7 +401,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-18-7</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-18-8</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -424,9 +421,10 @@ body.cam #cam{display:block}
  <div id="card">
   <div id="cardbody">
    <div id="arsocial">
-    <button id="arlike" aria-label="いいねを見る">♡ いいね <span id="arlikecount">0</span></button>
-    <button id="arreply" aria-label="コメントを見る">コメント <span id="arreplycount">0</span></button>
+    <button id="arlike" aria-label="いいねを登録・解除" aria-pressed="false">♡ いいね <span id="arlikecount">0</span></button>
+    <button id="arreply" aria-label="コメントを見る"><svg class="memoicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/></svg>コメント <span id="arreplycount">0</span></button>
    </div>
+   <div id="arsocialmsg" role="status"></div>
    <div id="namewrap"><div id="name">探しています…</div><span class="postbadge" id="postbadge">投稿</span></div>
    <div id="subline"><span id="sub"></span><span id="count"></span></div>
   </div>
@@ -475,13 +473,6 @@ body.cam #cam{display:block}
  <div id="dname"></div>
  <div id="dsub"></div>
  <div id="dbody"></div>
- <div id="social">
-  <div id="socialrow">
-   <button id="likebtn" aria-pressed="false">♡ いいね <span id="likecount">0</span></button>
-   <button id="commentopen" aria-label="コメントを見る">コメント <span id="commentcount">0</span></button>
-  </div>
-  <div id="socialmsg"></div>
- </div>
  <div id="grow">
   <a id="gsearch" href="#" target="_blank" rel="noopener noreferrer">Googleで検索 ↗</a>
   <div id="gnote">検索結果は外部の情報です。内容の正確さは保証されません。</div>
@@ -528,7 +519,7 @@ body.cam #cam{display:block}
   <div id="servermsg">投稿・コメント・いいねをみんなで見られるサーバーのアドレス。空欄ならこの端末の中だけで動きます。</div>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-18-7</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-18-8</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。</div>
 </div>
 
@@ -973,7 +964,7 @@ function socialCounts(d){
  var so=socialOf(d.id);
  return {likes:so.likes||0,replies:so.replies.length,liked:!!so.liked};
 }
-/* AR画面下部: 店名の上にいいね・コメントへの直接リンク。
+/* AR画面下部: 店名の上にいいね（タップで登録・解除）とコメントへの直接リンク。
    既存データ・投稿のどちらでも出し、0件でも「♡ いいね 0」「コメント 0」と表示する */
 function renderArSocial(d){
  var box=$("arsocial");
@@ -983,6 +974,7 @@ function renderArSocial(d){
  $("arreplycount").textContent=fmtCount(c.replies);
  $("arlike").firstChild.textContent=(c.liked?"♥":"♡")+" いいね ";
  $("arlike").className=c.liked?"on":"";
+ $("arlike").setAttribute("aria-pressed",c.liked?"true":"false");
  box.className="show";
 }
 function setSubline(show){$("subline").style.display=show?"flex":"none";}
@@ -1114,7 +1106,6 @@ function fillDetail(){
   rows.push(["場所の精度",d.prec=="住所"?"住所まで":(d.prec=="町名"?"町名まで（おおよそ）":"地区のおおよそ")]);
  }
  $("ddel").style.display=(d.posted&&(!d.shared||d.mine))?"inline-block":"none";
- renderSocial(d);
  $("gsearch").href=searchUrl(d);
  $("dbody").innerHTML=rows.map(function(r){
   return '<div class="drow"><div class="k">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div></div>';
@@ -1812,17 +1803,15 @@ function closeBigMap(resume){
 $("minimapwrap").onclick=openBigMap;
 $("bigmapclose").onclick=function(){closeBigMap();};
 
-/* 詳細を開く。social指定時はいいね欄が見える位置までスクロールする */
-function openDetail(social){
+function openDetail(){
  if(!curItem())return;
  fillDetail(); showSheet("detail");
- var sheet=$("detail");
- if(!social){sheet.scrollTop=0;return;}
- var target=$("social");
- function go(){sheet.scrollTop=Math.max(0,target.offsetTop-16);}
- go(); setTimeout(go,420);
+ $("detail").scrollTop=0;
 }
-$("arlike").onclick=function(){openDetail("like");};
+/* AR上のいいねは詳細を開かず、その場で登録・解除する */
+$("arlike").onclick=function(){
+ var cur=curItem(); if(cur)toggleLike(cur.d);
+};
 /* コメントは詳細を経由せず、コメント専用画面を直接開く */
 $("arreply").onclick=function(){
  var cur=curItem(); if(cur)openComments(cur.d);
@@ -1875,22 +1864,26 @@ window.onresize=function(){
   if(miniMap)miniMap.invalidateSize();}
  if(bigMap)bigMap.invalidateSize();
  if(pickMap)pickMap.invalidateSize();};
-/* いいね（詳細シート内）とコメント（専用画面）。
+/* いいね（AR画面上）とコメント（専用画面）。
    共有サーバー設定時はサーバーへ、未設定（または自分の端末内投稿）は端末内に保存する */
-var socialTargetId=null;
 var commentData=null, commentReturnDetail=false;
 function socialMsg(msg){
- ["socialmsg","commentmsg"].forEach(function(id){
-  var e=$(id); if(!e)return;
-  e.textContent=msg||"";
-  e.style.display=msg?"block":"none";
- });
+ var e=$("commentmsg"); if(!e)return;
+ e.textContent=msg||"";
+ e.style.display=msg?"block":"none";
 }
-/* コメント件数の表示をそろえる（ARリンク・詳細の入口・コメント画面の見出し） */
+var arMsgTimer=null;
+function arMsg(msg){
+ var e=$("arsocialmsg"); if(!e)return;
+ e.textContent=msg||"";
+ e.style.display=msg?"block":"none";
+ if(arMsgTimer)clearTimeout(arMsgTimer);
+ if(msg)arMsgTimer=setTimeout(function(){arMsg("");},4000);
+}
+/* コメント件数の表示をそろえる（ARリンク・コメント画面の見出し） */
 function renderCommentCounts(d){
  var c=socialCounts(d);
  $("arreplycount").textContent=fmtCount(c.replies);
- $("commentcount").textContent=fmtCount(c.replies);
  if(commentData&&commentData.id===d.id)
   $("ccount").textContent="コメント "+fmtCount(c.replies);
 }
@@ -1911,19 +1904,6 @@ function renderReplies(replies){
   }
   box.appendChild(el);
  });
-}
-function renderSocial(d){
- var box=$("social");
- if(!d){box.className=""; socialTargetId=null; return;}
- box.className="show";
- socialTargetId=d.id;
- socialMsg("");
- var c=socialCounts(d);
- $("likecount").textContent=fmtCount(c.likes);
- $("likebtn").className=c.liked?"on":"";
- $("likebtn").setAttribute("aria-pressed",c.liked?"true":"false");
- $("likebtn").firstChild.textContent=(c.liked?"♥":"♡")+" いいね ";
- renderCommentCounts(d);
 }
 /* コメント専用画面を開く。開いている間は overlayOpen() により
    方角・位置の変化で中身が自動更新されず、閉じたらARが追いつく。
@@ -1957,9 +1937,6 @@ function closeComments(){
  }
 }
 $("commentclose").onclick=closeComments;
-$("commentopen").onclick=function(){
- var cur=detailItem(); if(cur)openComments(cur.d);
-};
 /* 見出し部分の下スワイプでも閉じられるようにする（一覧のスクロールとは分ける） */
 (function(){
  var sy=null,head=$("chead");
@@ -1994,34 +1971,44 @@ function loadReplies(d){
   renderReplies(socialOf(d.id).replies);
  }
 }
-$("likebtn").onclick=function(){
- var cur=detailItem(); if(!cur)return;
- var d=cur.d;
+/* AR上のいいね登録・解除。サーバー接続時は先に見た目を切り替え、
+   送信に失敗したら元に戻して案内を出す */
+var likePendingId=null;
+function refreshArLike(d){
+ var cur=curItem();
+ if(cur&&cur.d.id===d.id)renderArSocial(d);
+}
+function toggleLike(d){
+ if(!d||likePendingId===d.id)return;
+ arMsg("");
  if(usesServerSocial(d)){
+  var prevLiked=!!d.liked, prevCount=d.like_count||0;
+  d.liked=!prevLiked;
+  d.like_count=Math.max(0,prevCount+(d.liked?1:-1));
+  likePendingId=d.id;
+  $("arlike").disabled=true;
+  refreshArLike(d);
   var likeAction=isCurated(d)?"place_like":"like";
   var likeBody=isCurated(d)?{place_key:d.id,device_id:deviceId}
                            :{post_id:d.server_id,device_id:deviceId};
   apiCall(likeAction,{body:likeBody})
    .then(function(j){
+    likePendingId=null; $("arlike").disabled=false;
     d.liked=!!j.liked; d.like_count=j.like_count;
-    if(socialTargetId===d.id)renderSocialKeep(d);
+    refreshArLike(d);
    })
-   .catch(function(e){socialMsg(e.message||"いいねを送れませんでした。");});
+   .catch(function(e){
+    likePendingId=null; $("arlike").disabled=false;
+    d.liked=prevLiked; d.like_count=prevCount;
+    refreshArLike(d);
+    arMsg(e.message||"いいねを送れませんでした。通信環境を確認してください。");
+   });
  }else{
   var so=socialOf(d.id);
   so.liked=!so.liked;
   so.likes=Math.max(0,(so.likes||0)+(so.liked?1:-1));
-  saveSocial(); renderSocialKeep(d);
+  saveSocial(); refreshArLike(d);
  }
-};
-/* コメント入力を消さずにいいね表示だけ更新する */
-function renderSocialKeep(d){
- $("likecount").textContent=fmtCount(usesServerSocial(d)?(d.like_count||0):(socialOf(d.id).likes||0));
- renderArSocial(d);
- var liked=usesServerSocial(d)?d.liked:socialOf(d.id).liked;
- $("likebtn").className=liked?"on":"";
- $("likebtn").setAttribute("aria-pressed",liked?"true":"false");
- $("likebtn").firstChild.textContent=(liked?"♥":"♡")+" いいね ";
 }
 $("replysend").onclick=function(){
  var d=commentData; if(!d)return;
