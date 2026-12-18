@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-18-3">
+<meta name="mukashi-version" content="v2026-12-18-4">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -369,7 +369,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-18-3</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-18-4</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -470,7 +470,7 @@ body.cam #cam{display:block}
   <div id="servermsg">投稿・レス・いいねをみんなで見られるサーバーのアドレス。空欄ならこの端末の中だけで動きます。</div>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-18-3</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-18-4</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。</div>
 </div>
 
@@ -854,6 +854,29 @@ function apiCall(action,opts){
 }
 var pos=null, heading=null, demo=false, list=[], idx=0, nearest=null;
 var anchorHeading=null, anchorPos=null, openSheet=null;
+/* 詳細・設定・投稿フォーム・大きな地図を開いている間は、方位や位置の変化で
+   裏のAR候補や読んでいる詳細を自動更新しない。最新の方位・位置だけ覚えておき、
+   閉じてAR画面に戻った時点でまとめて追いつく。手動の候補切り替えは通常通り効く */
+var pendingDataRefresh=false, pendingLocationError=null;
+function overlayOpen(){
+ return !!openSheet||$("bigmapwrap").className=="open"||
+  $("pickmapwrap").className=="open";
+}
+function resumeAR(){
+ if(overlayOpen())return;
+ if(pendingLocationError!==null&&!demo){
+  var msg=pendingLocationError; pendingLocationError=null;
+  window.onLocationError(msg); return;
+ }
+ if(!pos){updateCompass();return;}
+ if(pendingDataRefresh||!anchorPos||
+    distM(anchorPos.lat,anchorPos.lon,pos.lat,pos.lon)>30||
+    (heading!==null&&(anchorHeading===null||angDiff(heading,anchorHeading)>45))){
+  pendingDataRefresh=false; rebuild(false);
+ }else{
+  updateCompass(); positionMarkers(); mapFollow();
+ }
+}
 var radius=100;
 try{ radius=parseInt(Android.getSetting("radius","100"),10);
      if([100,300,500].indexOf(radius)<0)radius=100; }catch(e){ radius=100; }
@@ -946,13 +969,14 @@ function showSheet(id){
  $("postform").className="sheet"+(id=="postform"?" open":"");
  updateNav();
 }
-function closeSheets(){
+function closeSheets(suppressResume){
  openSheet=null; detailOverride=null; $("backdrop").className="";
  $("detail").className="sheet"; $("settings").className="sheet";
  $("postform").className="sheet";
  updateNav();
+ if(!suppressResume)resumeAR();
 }
-$("backdrop").onclick=closeSheets;
+$("backdrop").onclick=function(){closeSheets();};
 $("gear").onclick=function(){renderPostList();showSheet("settings");};
 /* Google検索リンク: 画像や詳細は載せず、検索へ飛ばすだけにする */
 var MUNIS=["秋田市","能代市","横手市","大館市","男鹿市","湯沢市","鹿角市","由利本荘市",
@@ -1180,16 +1204,21 @@ window.onLocation=function(lat,lon,acc){
  if(demo)return;
  $("failbtns").className="";
  var first=!pos; pos={lat:lat,lon:lon};
+ pendingLocationError=null;
+ if(overlayOpen())return; /* 閉じたときに resumeAR で追いつく */
  if(first||!anchorPos||distM(anchorPos.lat,anchorPos.lon,lat,lon)>30)rebuild(false);
  else mapFollow();
 };
 window.onHeading=function(h){
- heading=h; updateCompass(); positionMarkers();
+ heading=h;
+ if(overlayOpen())return; /* 詳細などを読んでいる間は表示を固定する */
+ updateCompass(); positionMarkers();
  if(pos&&anchorHeading!==null&&angDiff(h,anchorHeading)>45)rebuild(false);
  else if(pos&&anchorHeading===null)rebuild(false);
 };
 window.onLocationError=function(msg){
  if(demo)return;
+ if(overlayOpen()){pendingLocationError=msg;return;}
  setCard("denied");
  $("postbadge").className="postbadge";
  $("name").textContent="位置が分かりません";
@@ -1210,7 +1239,7 @@ function setDemoUI(){
  $("demolab").textContent=demo?"広小路にいるつもり中":"自宅で試す";
 }
 function enterDemo(){
- demo=true; closeSheets();
+ demo=true; closeSheets(true);
  $("failbtns").className="";
  pos={lat:39.7167,lon:140.1201};
  setDemoUI();
@@ -1218,7 +1247,7 @@ function enterDemo(){
  rebuild(false);
 }
 function exitDemo(){
- demo=false; closeSheets(); closeBigMap();
+ demo=false; closeSheets(true); closeBigMap(false);
  setDemoUI();
  pos=null; list=[]; nearest=null; anchorPos=null;
  setCard("wait");
@@ -1250,7 +1279,7 @@ function renderRadius(){
   if(radius===r)return;
   radius=r;
   try{Android.setSetting("radius",String(radius));}catch(e){}
-  renderRadius(); rebuild(false);
+  renderRadius(); pendingDataRefresh=true;
  };
 });
 renderRadius();
@@ -1263,7 +1292,7 @@ function renderToggle(){
 $("posttoggle").onclick=function(){
  showPosts=!showPosts;
  try{Android.setSetting("showposts",showPosts?"1":"0");}catch(e){}
- renderToggle(); rebuild(false);
+ renderToggle(); pendingDataRefresh=true;
 };
 renderToggle();
 
@@ -1297,8 +1326,9 @@ function deletePost(id){
   sharedPosts=sharedPosts.filter(function(p){return p.id!==id;});
  }
  renderPostList();
- if(openSheet=="detail")closeSheets();
- rebuild(false);
+ if(openSheet=="detail"){closeSheets();rebuild(false);}
+ else if(openSheet)pendingDataRefresh=true;
+ else rebuild(false);
 }
 $("gsearch").onclick=function(e){
  try{
@@ -1404,7 +1434,7 @@ $("postopen").onclick=function(){
  showSheet("postform");
  $("postform").scrollTop=0;
 };
-$("postclose").onclick=closeSheets;
+$("postclose").onclick=function(){closeSheets();};
 
 /* 禁止事項チェック */
 var NGWORDS=["ちんこ","ちんちん","まんこ","おまんこ","せっくす","えっち","おっぱい",
@@ -1552,7 +1582,7 @@ function buildPins(map,big){
     {bubblingMouseEvents:false,interactive:big}));
   if(big){
    pin.on("click",(function(k){return function(){
-    detailOverride=null; idx=k; render(); closeBigMap(); fillDetail(); showSheet("detail");
+    detailOverride=null; idx=k; render(); closeBigMap(false); fillDetail(); showSheet("detail");
    };})(i));
   }
   pin.addTo(group); pins.push({pin:pin,i:i,posted:!!cur.d.posted});
@@ -1568,7 +1598,7 @@ function buildPins(map,big){
     detailOverride={d:dd,
      m:distM(pos.lat,pos.lon,dd.lat,dd.lon),
      br:bearing(pos.lat,pos.lon,dd.lat,dd.lon)};
-    closeBigMap(); fillDetail(); showSheet("detail");
+    closeBigMap(false); fillDetail(); showSheet("detail");
    };})(d));
    pin.addTo(group); pins.push({pin:pin,i:-1,posted:true});
   });
@@ -1670,11 +1700,12 @@ function openBigMap(){
   }
  },60);
 }
-function closeBigMap(){
+function closeBigMap(resume){
  $("bigmapwrap").className="";
+ if(resume!==false)resumeAR();
 }
 $("minimapwrap").onclick=openBigMap;
-$("bigmapclose").onclick=closeBigMap;
+$("bigmapclose").onclick=function(){closeBigMap();};
 
 /* カード：スワイプで候補、タップで詳細 */
 (function(){
@@ -1714,8 +1745,10 @@ $("bigmapclose").onclick=closeBigMap;
   if(el.scrollTop<=0&&dy>70&&Math.abs(dy)>Math.abs(dx))closeSheets();
  },{passive:true});
 });
-window.onresize=function(){updateCompass();layoutMarkers();positionMarkers();
- if(miniMap)miniMap.invalidateSize(); if(bigMap)bigMap.invalidateSize();
+window.onresize=function(){
+ if(!overlayOpen()){updateCompass();layoutMarkers();positionMarkers();
+  if(miniMap)miniMap.invalidateSize();}
+ if(bigMap)bigMap.invalidateSize();
  if(pickMap)pickMap.invalidateSize();};
 /* いいね・レス（投稿の詳細シート内）。
    共有サーバー設定時はサーバーへ、未設定（または自分の端末内投稿）は端末内に保存する */
@@ -1847,8 +1880,8 @@ function loadSharedPosts(){
  return apiCall("posts",{query:"device_id="+encodeURIComponent(deviceId)})
   .then(function(j){
    sharedPosts=Array.isArray(j.posts)?j.posts:[];
-   rebuild(true);
-   if(openSheet==="detail")fillDetail();
+   if(overlayOpen())pendingDataRefresh=true;
+   else rebuild(true);
   })
   .catch(function(){ /* 取れなくても端末内データで動く */ });
 }
@@ -1862,7 +1895,7 @@ $("serversave").onclick=function(){
  try{Android.setSetting("serverurl",serverUrl);}catch(e){}
  renderRadius();
  if(!serverUrl){
-  sharedPosts=[]; rebuild(false);
+  sharedPosts=[]; pendingDataRefresh=true;
   $("servermsg").textContent="未設定にしました。投稿・レス・いいねはこの端末の中だけで動きます。";
   return;
  }
@@ -1870,8 +1903,8 @@ $("serversave").onclick=function(){
  apiCall("posts",{query:"device_id="+encodeURIComponent(deviceId)})
   .then(function(j){
    sharedPosts=Array.isArray(j.posts)?j.posts:[];
-   rebuild(false);
-   $("servermsg").textContent="接続できました。共有投稿 "+sharedPosts.length+"件を表示しています。";
+   pendingDataRefresh=true;
+   $("servermsg").textContent="接続できました。共有投稿 "+sharedPosts.length+"件を、設定を閉じると表示します。";
   })
   .catch(function(e){
    $("servermsg").textContent="接続できませんでした。アドレスと通信環境を確認してください。"
