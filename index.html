@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-18-8">
+<meta name="mukashi-version" content="v2026-12-20-1">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -401,7 +401,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-18-8</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-20-1</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -519,7 +519,7 @@ body.cam #cam{display:block}
   <div id="servermsg">投稿・コメント・いいねをみんなで見られるサーバーのアドレス。空欄ならこの端末の中だけで動きます。</div>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-18-8</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-20-1</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。</div>
 </div>
 
@@ -1076,9 +1076,12 @@ function muniOf(d){
  if(d.posted){
   var t=(d.loc||"")+" "+(d.district||"");
   for(var i=0;i<MUNIS.length;i++)if(t.indexOf(MUNIS[i])>=0)return MUNIS[i];
-  return "";
+  var m=t.match(/([^\s・]{1,6}[市町村])/);
+  return m?m[1]:"";
  }
+ /* districtは「○○市・地区名」形式（東北6県＋函館）。接頭辞が市町村名ならそのまま使う */
  var pre=(d.district||"").split("・")[0];
+ if(/[市町村]$/.test(pre))return pre;
  return MUNIS.indexOf(pre)>=0?pre:"秋田市";
 }
 function searchUrl(d){
@@ -1116,11 +1119,17 @@ function rebuild(keepIdx){
  list=[]; nearest=null;
  if(!pos){render();return;}
  var src=DATA.concat(allPosts());
+ /* 東北6県で件数が増えたため、まず緯度経度の差で粗く絞り、
+    近いものだけ正確な距離・方角を計算する */
+ var cosLat=Math.cos(rad(pos.lat)), nearApprox=Infinity;
  for(var i=0;i<src.length;i++){var d=src[i];
   if(d.start<=yr&&yr<=d.end){
+   var dy=(d.lat-pos.lat)*111320, dx=(d.lon-pos.lon)*111320*cosLat;
+   var approx=Math.sqrt(dx*dx+dy*dy);
+   if(approx>radius*1.02&&approx>=nearApprox*1.02)continue;
    var m=distM(pos.lat,pos.lon,d.lat,d.lon), br=bearing(pos.lat,pos.lon,d.lat,d.lon);
    var item={d:d,m:m,br:br,front:(heading!==null&&angDiff(br,heading)<=60)};
-   if(!nearest||m<nearest.m)nearest=item;
+   if(!nearest||m<nearest.m){nearest=item;nearApprox=approx;}
    if(m<=radius)list.push(item);
   }}
  list.sort(function(a,b){
