@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-22-3">
+<meta name="mukashi-version" content="v2026-12-22-4">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -448,7 +448,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-22-3</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-22-4</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -582,7 +582,7 @@ body.cam #cam{display:block}
   <div id="servermsg">投稿・コメント・いいねをみんなで見られるサーバーのアドレス。空欄ならこの端末の中だけで動きます。</div>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-22-3</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-22-4</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。</div>
 </div>
 
@@ -606,7 +606,7 @@ body.cam #cam{display:block}
     <option>学校</option><option>公共施設</option><option>病院</option>
     <option>ホテル・温泉</option><option>交通・駅</option><option>その他</option>
    </select></div>
-  <div class="frow"><label for="pfdecade" id="pfdecadelabel">あった年代（必須）</label>
+  <div class="frow" id="pfdecaderow"><label for="pfdecade" id="pfdecadelabel">あった年代（必須）</label>
    <select id="pfdecade">
     <option value="">選んでください</option>
     <option value="1960">1960年代</option><option value="1970">1970年代</option>
@@ -621,7 +621,7 @@ body.cam #cam{display:block}
   </div>
   <div class="frow" id="pflocrow"><label for="pfloc" id="pfloclabel">場所の説明（任意）</label>
    <input type="text" id="pfloc" maxlength="60" placeholder="例：○○の向かい、交差点の角"></div>
-  <div class="frow" id="pfmemorow"><label for="pfmemo" id="pfmemolabel">思い出・補足（任意）</label>
+  <div class="frow" id="pfmemorow"><label for="pfmemo" id="pfmemolabel">補足（任意）</label>
    <textarea id="pfmemo" maxlength="300" placeholder="どんな店・味だったか、覚えている範囲で"></textarea></div>
   <div class="frow" id="pfcertrow"><label>情報の確かさ</label>
    <div class="seg" style="display:inline-flex">
@@ -1595,19 +1595,16 @@ function renderPfKind(){
  /* 味の思い出では、似た味の店と紛れないよう、思い出の店のことだと分かる言い方にする */
  $("pfmodelabel").textContent=(taste?"思い出の店の場所の決め方":"場所の決め方");
  $("pfloclabel").textContent=(taste?"思い出の店の場所の説明（任意）":"場所の説明（任意）");
- $("pfmemolabel").textContent=(taste?"思い出の店の思い出・補足（任意）":"思い出・補足（任意）");
+ $("pfmemolabel").textContent="補足（任意）";
  $("pfmemo").placeholder=(taste?"思い出の店・味はどんなだったか、覚えている範囲で":"どんな店・味だったか、覚えている範囲で");
- /* 並び: 味の思い出は「思い出の店の場所→似た味の場所→場所の説明・思い出・補足」。
+ /* 並び: 味の思い出は思い出の店の項目をひとまとまりにし、
+    「似た味に出会った場所」は最下部（投稿ボタンの直前）に置く。
     場所の思い出は従来の並びに戻す */
  var body=$("postformbody"), err=$("posterr");
- if(taste){
-  body.insertBefore($("pfmoderow"),$("pflocrow"));
-  body.insertBefore($("pfsimrow"),$("pflocrow"));
- }else{
-  ["pflocrow","pfmemorow","pfcertrow","pfmoderow","pfsimrow"].forEach(function(id){
-   body.insertBefore($(id),err);
-  });
- }
+ var order=taste?
+  ["pftastefields","pfdecaderow","pfmoderow","pflocrow","pfmemorow","pfcertrow","pfsimrow"]:
+  ["pfdecaderow","pftastefields","pflocrow","pfmemorow","pfcertrow","pfmoderow","pfsimrow"];
+ order.forEach(function(id){body.insertBefore($(id),err);});
  renderPfSimilar();
 }
 function renderPfSimilar(){
