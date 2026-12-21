@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-22-1">
+<meta name="mukashi-version" content="v2026-12-22-2">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -183,6 +183,16 @@ button{font-family:inherit;cursor:pointer;color:#fff}
 .handle{width:40px;height:4px;border-radius:99px;background:rgba(255,255,255,.35);margin:2px auto 16px}
 #dname{font-size:26px;font-weight:800;line-height:1.3}
 #dsub{font-size:14px;color:var(--accent);font-weight:700;margin-top:4px}
+/* 範囲外投稿の詳細にだけ出すいいね・コメント（範囲内はAR画面から操作する） */
+#dsocial{display:none;align-items:center;gap:18px;margin-top:10px}
+#dsocial.show{display:flex}
+#dsocial button{border:none;background:none;padding:8px 2px;font-size:15px;font-weight:700;
+ color:rgba(255,255,255,.92);touch-action:manipulation}
+#dsocial button.on{color:var(--accent)}
+#dsocial button:active{transform:scale(.96)}
+#dsocial button:disabled{opacity:.55}
+#dsocialmsg{display:none;margin-top:6px;font-size:13px;font-weight:700;
+ color:#ff8a75;line-height:1.5}
 .drow{margin-top:16px}
 .drow .k{font-size:12px;color:var(--faint);letter-spacing:.12em}
 .drow .v{font-size:16px;line-height:1.6;margin-top:3px}
@@ -436,7 +446,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-22-1</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-22-2</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -507,6 +517,11 @@ body.cam #cam{display:block}
  <div class="handle"></div>
  <div id="dname"></div>
  <div id="dsub"></div>
+ <div id="dsocial">
+  <button id="dlike" aria-label="いいねを登録・解除" aria-pressed="false">♡ いいね <span id="dlikecount">0</span></button>
+  <button id="dreply" aria-label="コメントを見る"><svg class="memoicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/></svg>コメント <span id="dreplycount">0</span></button>
+ </div>
+ <div id="dsocialmsg" role="status"></div>
  <div id="dbody"></div>
  <div id="grow">
   <a id="gsearch" href="#" target="_blank" rel="noopener noreferrer">Googleで検索 ↗</a>
@@ -565,7 +580,7 @@ body.cam #cam{display:block}
   <div id="servermsg">投稿・コメント・いいねをみんなで見られるサーバーのアドレス。空欄ならこの端末の中だけで動きます。</div>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-22-1</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-22-2</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。</div>
 </div>
 
@@ -1045,6 +1060,21 @@ function renderArSocial(d){
  $("arlike").setAttribute("aria-pressed",c.liked?"true":"false");
  box.className="show";
 }
+/* 詳細シートのいいね・コメントは、大きな地図から開いた範囲外の投稿
+   （detailOverride）のときにだけ出す。範囲内の候補はAR画面から操作する。
+   0件でも表示し、件数はARと同じ略表示にする */
+function renderDetailSocial(d){
+ var box=$("dsocial");
+ if(!box)return;
+ if(!d||!detailOverride||detailOverride.d.id!==d.id){box.className="";return;}
+ var c=socialCounts(d);
+ $("dlikecount").textContent=fmtCount(c.likes);
+ $("dreplycount").textContent=fmtCount(c.replies);
+ $("dlike").firstChild.textContent=(c.liked?"♥":"♡")+" いいね ";
+ $("dlike").className=c.liked?"on":"";
+ $("dlike").setAttribute("aria-pressed",c.liked?"true":"false");
+ box.className="show";
+}
 function setSubline(show){$("subline").style.display=show?"flex":"none";}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
 function curItem(){return list.length?list[idx%list.length]:null;}
@@ -1210,6 +1240,9 @@ function fillDetail(){
   simRow.appendChild(simK); simRow.appendChild(simBtn);
   $("dbody").appendChild(simRow);
  }
+ /* 範囲外投稿のときだけいいね・コメントを出し、範囲内では隠す */
+ detailMsg("");
+ renderDetailSocial(d);
 }
 
 function rebuild(keepIdx){
@@ -2029,6 +2062,13 @@ $("arlike").onclick=function(){
 $("arreply").onclick=function(){
  var cur=curItem(); if(cur)openComments(cur.d);
 };
+/* 範囲外投稿の詳細にだけ出るいいね・コメント（味の思い出も同じ） */
+$("dlike").onclick=function(){
+ if(detailOverride)toggleLike(detailOverride.d);
+};
+$("dreply").onclick=function(){
+ if(detailOverride)openComments(detailOverride.d);
+};
 
 /* カード：スワイプで候補、タップで詳細 */
 (function(){
@@ -2133,10 +2173,21 @@ function arMsg(msg){
  if(arMsgTimer)clearTimeout(arMsgTimer);
  if(msg)arMsgTimer=setTimeout(function(){arMsg("");},4000);
 }
-/* コメント件数の表示をそろえる（ARリンク・コメント画面の見出し） */
+/* 範囲外投稿の詳細に出す案内（いいね送信失敗など） */
+var detailMsgTimer=null;
+function detailMsg(msg){
+ var e=$("dsocialmsg"); if(!e)return;
+ e.textContent=msg||"";
+ e.style.display=msg?"block":"none";
+ if(detailMsgTimer)clearTimeout(detailMsgTimer);
+ if(msg)detailMsgTimer=setTimeout(function(){detailMsg("");},4000);
+}
+/* コメント件数の表示をそろえる（ARリンク・範囲外詳細・コメント画面の見出し） */
 function renderCommentCounts(d){
  var c=socialCounts(d);
  $("arreplycount").textContent=fmtCount(c.replies);
+ if(detailOverride&&detailOverride.d.id===d.id)
+  $("dreplycount").textContent=fmtCount(c.replies);
  if(commentData&&commentData.id===d.id)
   $("ccount").textContent="コメント "+fmtCount(c.replies);
 }
@@ -2197,7 +2248,7 @@ function closeComments(){
  if(commentReturnDetail){
   commentReturnDetail=false;
   var cur=detailItem();
-  if(cur)renderCommentCounts(cur.d);
+  if(cur){renderCommentCounts(cur.d);renderDetailSocial(cur.d);}
  }else{
   $("backdrop").className="";
   resumeAR();
@@ -2238,37 +2289,44 @@ function loadReplies(d){
   renderReplies(socialOf(d.id).replies);
  }
 }
-/* AR上のいいね登録・解除。サーバー接続時は先に見た目を切り替え、
-   送信に失敗したら元に戻して案内を出す */
+/* いいね登録・解除（AR上と、範囲外投稿の詳細）。サーバー接続時は
+   先に見た目を切り替え、送信に失敗したら元に戻して案内を出す */
 var likePendingId=null;
 function refreshArLike(d){
  var cur=curItem();
  if(cur&&cur.d.id===d.id)renderArSocial(d);
+ if(detailOverride&&detailOverride.d.id===d.id)renderDetailSocial(d);
+}
+function setLikeButtonsDisabled(disabled){
+ $("arlike").disabled=disabled;
+ var dl=$("dlike"); if(dl)dl.disabled=disabled;
 }
 function toggleLike(d){
  if(!d||likePendingId===d.id)return;
- arMsg("");
+ arMsg(""); detailMsg("");
  if(usesServerSocial(d)){
   var prevLiked=!!d.liked, prevCount=d.like_count||0;
   d.liked=!prevLiked;
   d.like_count=Math.max(0,prevCount+(d.liked?1:-1));
   likePendingId=d.id;
-  $("arlike").disabled=true;
+  setLikeButtonsDisabled(true);
   refreshArLike(d);
   var likeAction=isCurated(d)?"place_like":"like";
   var likeBody=isCurated(d)?{place_key:d.id,device_id:deviceId}
                            :{post_id:d.server_id,device_id:deviceId};
   apiCall(likeAction,{body:likeBody})
    .then(function(j){
-    likePendingId=null; $("arlike").disabled=false;
+    likePendingId=null; setLikeButtonsDisabled(false);
     d.liked=!!j.liked; d.like_count=j.like_count;
     refreshArLike(d);
    })
    .catch(function(e){
-    likePendingId=null; $("arlike").disabled=false;
+    likePendingId=null; setLikeButtonsDisabled(false);
     d.liked=prevLiked; d.like_count=prevCount;
     refreshArLike(d);
-    arMsg(e.message||"いいねを送れませんでした。通信環境を確認してください。");
+    var msg=e.message||"いいねを送れませんでした。通信環境を確認してください。";
+    arMsg(msg);
+    if(detailOverride&&detailOverride.d.id===d.id)detailMsg(msg);
    });
  }else{
   var so=socialOf(d.id);
