@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>秋田の、むかし</title>
-<meta name="mukashi-version" content="v2026-12-21-5">
+<meta name="mukashi-version" content="v2026-12-22-1">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -224,6 +224,41 @@ button{font-family:inherit;cursor:pointer;color:#fff}
 .marker .mp{display:none;font-size:10px;font-weight:700;color:#fff;background:var(--accent);
  border-radius:999px;padding:1px 6px;text-shadow:none}
 .marker.ispost .mp{display:inline-block}
+/* 味の思い出の目印（投稿バッジと並ぶ小さな「味」） */
+.tastebadge{display:none;flex:none;font-size:11px;font-weight:800;letter-spacing:.08em;
+ color:#201304;background:#f2b04e;border-radius:999px;padding:2px 8px;text-shadow:none}
+.tastebadge.show{display:inline-block}
+.marker .mt{display:none;font-size:10px;font-weight:800;color:#201304;background:#f2b04e;
+ border-radius:999px;padding:1px 6px;text-shadow:none}
+.marker.istaste .mt{display:inline-block}
+.marker.dotonly .mt{display:none}
+/* 詳細・コメント内の地図リンク */
+.maplinkbtn{display:inline-flex;align-items:center;gap:6px;margin-top:10px;
+ border:1px solid rgba(242,176,78,.65);background:rgba(242,176,78,.14);
+ border-radius:999px;padding:10px 18px;font-size:15px;font-weight:700;color:#ffd9a0}
+.maplinkbtn:active{transform:scale(.98)}
+.replyplace{display:inline-flex;align-items:center;gap:5px;margin-top:6px;
+ border:1px solid rgba(242,176,78,.55);background:rgba(242,176,78,.12);
+ border-radius:999px;padding:6px 13px;font-size:13px;font-weight:700;color:#ffd9a0}
+.replyplace:active{transform:scale(.97)}
+/* 味の思い出フォーム・場所付け */
+#pftastefields{display:none}
+#pftastefields.show{display:block}
+.placepanel{display:none;margin-top:10px;border:1px solid var(--line);
+ border-radius:16px;padding:12px 14px;background:rgba(255,255,255,.04)}
+.placepanel.show{display:block}
+.placepanel input[type=text]{width:100%;font-size:16px;color:#fff;
+ background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:14px;
+ padding:11px 14px;outline:none;-webkit-user-select:text;user-select:text;font-family:inherit}
+.placebtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.placebtns button{border:1px solid var(--line);background:rgba(255,255,255,.08);
+ border-radius:999px;padding:9px 15px;font-size:14px;font-weight:700}
+.placebtns button.on{border-color:var(--accent);background:rgba(228,87,61,.3)}
+.placestatus{font-size:13px;color:var(--sub);line-height:1.6;margin-top:8px}
+.placenote{font-size:12px;color:#ffcf9e;line-height:1.6;margin-top:8px}
+#commentplacebtn{flex:none;border:1px solid var(--line);background:rgba(255,255,255,.08);
+ border-radius:999px;padding:11px 15px;font-size:14px;font-weight:700}
+#commentplacebtn.on{border-color:rgba(242,176,78,.8);color:#ffd9a0}
 
 /* 設定内の投稿入口・投稿一覧 */
 #postopen{border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:999px;
@@ -401,7 +436,7 @@ body.cam #cam{display:block}
 
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="weberr"><p id="weberrtext"></p><button id="weberrretry">もう一度試す</button></div>
-<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-21-5</div></div>
+<div id="splash"><h1>秋田の、むかし</h1><i></i><button id="startbtn">はじめる</button><p id="startmsg">カメラと位置情報の許可を求めます</p><div id="ver">v2026-12-22-1</div></div>
 <div id="fade"></div>
 
 <div class="wrap">
@@ -425,7 +460,7 @@ body.cam #cam{display:block}
     <button id="arreply" aria-label="コメントを見る"><svg class="memoicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/></svg>コメント <span id="arreplycount">0</span></button>
    </div>
    <div id="arsocialmsg" role="status"></div>
-   <div id="namewrap"><div id="name">探しています…</div><span class="postbadge" id="postbadge">投稿</span></div>
+   <div id="namewrap"><div id="name">探しています…</div><span class="postbadge" id="postbadge">投稿</span><span class="tastebadge" id="tastebadge">味</span></div>
    <div id="subline"><span id="sub"></span><span id="count"></span></div>
   </div>
   <div id="failbtns"><button id="retry">位置情報を許可し直す</button><button id="demofail">広小路にいるつもりで試す</button></div>
@@ -492,7 +527,18 @@ body.cam #cam{display:block}
  <div id="replylist"></div>
  <div id="commentfoot">
   <div id="commentmsg"></div>
+  <div class="placepanel" id="commentplacepanel">
+   <input type="text" id="commentplacename" maxlength="40" placeholder="店名（任意。例：○○食堂）">
+   <div class="placebtns">
+    <button id="commentplacecur">現在地を付ける</button>
+    <button id="commentplacemap">地図で選ぶ</button>
+    <button id="commentplaceclear">外す</button>
+   </div>
+   <div class="placestatus" id="commentplacestatus">場所はまだ付いていません。</div>
+   <div class="placenote">店や公共の場所だけにしてください。個人の家は付けないでください。</div>
+  </div>
   <div id="replyrow">
+   <button id="commentplacebtn" aria-pressed="false">場所を付ける</button>
    <input type="text" id="replyinput" maxlength="200" placeholder="コメントを書く（200文字まで）">
    <button id="replysend">送る</button>
   </div>
@@ -519,7 +565,7 @@ body.cam #cam{display:block}
   <div id="servermsg">投稿・コメント・いいねをみんなで見られるサーバーのアドレス。空欄ならこの端末の中だけで動きます。</div>
  </div>
  <div class="drow"><div class="k">自分の投稿</div><div id="postlist"></div></div>
- <div class="drow"><div class="k">状態（診断） v2026-12-21-5</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
+ <div class="drow"><div class="k">状態（診断） v2026-12-22-1</div><div id="diag">カメラ: 未開始<br>位置: 未開始<br>方位: 未開始</div><div class="setnote">許可がうまくいかないときは、iPhoneの「設定」→「Safari」→「位置情報」や「カメラ」が許可になっているか確認してください。ホーム画面に追加した版とSafariで開いた版では、許可が別々に必要です。</div></div>
  <div class="setnote" id="radiusnote">候補は100m以内。年代と場所は推定を含みます。投稿はこの端末の中だけに保存されます。外部へ接続するのは、地図の表示と、Google検索のリンクを押したときだけです。</div>
 </div>
 
@@ -528,9 +574,14 @@ body.cam #cam{display:block}
  <div id="postformbody">
   <h2>昔の店を教える</h2>
   <p class="formnote">個人のお宅など、現在住んでいる方が特定できる情報は投稿しないでください。誹謗中傷、わいせつな表現、宣伝・無関係な内容は投稿できません。</p>
+  <div class="frow"><label>投稿の種類</label>
+   <div class="seg" style="display:inline-flex">
+    <button id="pfkindplace" class="on">場所の思い出</button>
+    <button id="pfkindtaste">味の思い出</button>
+   </div></div>
   <div class="frow"><label for="pfname">店・建物の名前（必須）</label>
    <input type="text" id="pfname" maxlength="40" placeholder="例：○○書店"></div>
-  <div class="frow"><label for="pfcat">業種（必須）</label>
+  <div class="frow" id="pfcatrow"><label for="pfcat">業種（必須）</label>
    <select id="pfcat">
     <option value="">選んでください</option>
     <option>飲食・喫茶</option><option>商店・小売</option>
@@ -538,17 +589,34 @@ body.cam #cam{display:block}
     <option>学校</option><option>公共施設</option><option>病院</option>
     <option>ホテル・温泉</option><option>交通・駅</option><option>その他</option>
    </select></div>
-  <div class="frow"><label for="pfdecade">あった年代（必須）</label>
+  <div class="frow"><label for="pfdecade" id="pfdecadelabel">あった年代（必須）</label>
    <select id="pfdecade">
     <option value="">選んでください</option>
     <option value="1960">1960年代</option><option value="1970">1970年代</option>
     <option value="1980">1980年代</option><option value="1990">1990年代</option>
     <option value="2000">2000年代</option><option value="2010">2010年代</option>
    </select></div>
+  <div id="pftastefields">
+   <div class="frow"><label for="pfdish">料理名（必須）</label>
+    <input type="text" id="pfdish" maxlength="40" placeholder="例：味噌ラーメン、オムライス"></div>
+   <div class="frow"><label for="pftaste">味の特徴（任意）</label>
+    <input type="text" id="pftaste" maxlength="200" placeholder="例：甘め・濃い・麺が太い"></div>
+   <div class="frow"><label>似た味に出会った場所（任意）</label>
+    <div class="placepanel show" style="margin-top:0">
+     <input type="text" id="pfsimname" maxlength="40" placeholder="店名（例：○○食堂）">
+     <div class="placebtns">
+      <button id="pfsimcur">現在地を付ける</button>
+      <button id="pfsimmap">地図で選ぶ</button>
+      <button id="pfsimclear">外す</button>
+     </div>
+     <div class="placestatus" id="pfsimstatus">付けなくても投稿できます。</div>
+     <div class="placenote">店や公共の場所だけにしてください。個人の家は付けないでください。</div>
+    </div></div>
+  </div>
   <div class="frow"><label for="pfloc">場所の説明（任意）</label>
    <input type="text" id="pfloc" maxlength="60" placeholder="例：○○の向かい、交差点の角"></div>
   <div class="frow"><label for="pfmemo">思い出・補足（任意）</label>
-   <textarea id="pfmemo" maxlength="300" placeholder="どんな店だったか、覚えている範囲で"></textarea></div>
+   <textarea id="pfmemo" maxlength="300" placeholder="どんな店・味だったか、覚えている範囲で"></textarea></div>
   <div class="frow"><label>情報の確かさ</label>
    <div class="seg" style="display:inline-flex">
     <button id="pfcert0" class="on">自分で通っていた</button>
@@ -980,6 +1048,13 @@ function renderArSocial(d){
 function setSubline(show){$("subline").style.display=show?"flex":"none";}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
 function curItem(){return list.length?list[idx%list.length]:null;}
+function isTaste(d){return !!d&&d.kind==="taste";}
+function similarOf(d){
+ if(!d||!d.similar)return null;
+ var la=+d.similar.lat, lo=+d.similar.lon;
+ if(!isFinite(la)||!isFinite(lo))return null;
+ return {name:d.similar.name||"場所",lat:la,lon:lo};
+}
 /* 地図で検索範囲外の投稿を開いたときの詳細表示用（AR候補 list には混ぜない） */
 var detailOverride=null;
 function detailItem(){return detailOverride||curItem();}
@@ -1097,9 +1172,16 @@ function fillDetail(){
  $("dname").textContent=d.name;
  /* 範囲外の投稿は年代設定と合わないことがあるので、時期は投稿の年代で示す */
  $("dsub").textContent=detailOverride?
-  (dir+" "+fmtDist(cur.m)+"　·　"+(d.period||"投稿")+"　·　投稿")
-  :(dir+" "+fmtDist(cur.m)+"　·　"+yr+"年頃"+(d.posted?"　·　投稿":""));
- var rows=[["業種",d.cat],["場所",d.district+"｜"+d.loc],["時期",d.period]];
+  (dir+" "+fmtDist(cur.m)+"　·　"+(d.period||"投稿")+"　·　"+(isTaste(d)?"味の思い出":"投稿"))
+  :(dir+" "+fmtDist(cur.m)+"　·　"+yr+"年頃"+(d.posted?(isTaste(d)?"　·　味の思い出":"　·　投稿"):""));
+ var rows=[];
+ if(isTaste(d)){
+  rows.push(["種類","味の思い出"]);
+  if(d.dish)rows.push(["料理名",d.dish]);
+  if(d.taste)rows.push(["味の特徴",d.taste]);
+ }
+ rows.push(["業種",d.cat],["場所",d.district+"｜"+d.loc],
+  [isTaste(d)?"食べていた年代":"時期",d.period]);
  if(d.current)rows.push(["いまは",d.current]);
  if(d.notes)rows.push(["備考",d.notes]);
  if(d.posted){
@@ -1114,6 +1196,20 @@ function fillDetail(){
  $("dbody").innerHTML=rows.map(function(r){
   return '<div class="drow"><div class="k">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div></div>';
  }).join("");
+ var sim=similarOf(d);
+ if(sim){
+  var simRow=document.createElement("div"); simRow.className="drow";
+  var simK=document.createElement("div"); simK.className="k";
+  simK.textContent="似た味に出会った場所";
+  var simBtn=document.createElement("button"); simBtn.className="maplinkbtn";
+  simBtn.innerHTML='<svg class="memoicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+  simBtn.appendChild(document.createTextNode(sim.name+"（地図で見る）"));
+  simBtn.onclick=(function(sm){return function(){
+   openMapAt(sm.lat,sm.lon,sm.name);
+  };})(sim);
+  simRow.appendChild(simK); simRow.appendChild(simBtn);
+  $("dbody").appendChild(simRow);
+ }
 }
 
 function rebuild(keepIdx){
@@ -1151,14 +1247,14 @@ function renderMarkers(){
  shown.forEach(function(cur){
   var i=list.indexOf(cur);
   var el=document.createElement("div");
-  el.className="marker"+(i===sel?" sel":"")+(cur.d.posted?" ispost":"");
+  el.className="marker"+(i===sel?" sel":"")+(cur.d.posted?" ispost":"")+(isTaste(cur.d)?" istaste":"");
   el.setAttribute("data-br",cur.br);
   el.setAttribute("data-m",cur.m);
   var t=Math.max(0,Math.min(1,(Math.log10(cur.m+1)-1)));
   el.setAttribute("data-top",String(74-42*t));
   el.style.top=(74-42*t)+"%";
   el.style.zIndex=String(20-Math.round(t*10)+(i===sel?5:0));
-  el.innerHTML='<span class="tag"><span class="mn"></span><span class="mp">投稿</span><span class="md"></span></span><span class="stem"></span>';
+  el.innerHTML='<span class="tag"><span class="mn"></span><span class="mp">投稿</span><span class="mt">味</span><span class="md"></span></span><span class="stem"></span>';
   el.querySelector(".mn").textContent=cur.d.name;
   el.querySelector(".md").textContent=fmtDist(cur.m);
   el.onclick=(function(k){return function(){idx=k;render();};})(i);
@@ -1180,7 +1276,7 @@ function layoutMarkers(){
   var t=Math.max(0,Math.min(1,(Math.log10(m+1)-1)));
   var scale=1.08-0.34*t;
   var name=el.querySelector(".mn").textContent;
-  var est=(name.length*13.5+34+(el.classList.contains("ispost")?36:0)
+  var est=(name.length*13.5+34+(el.classList.contains("ispost")?36:0)+(el.classList.contains("istaste")?30:0)
            +(el.classList.contains("sel")?48:0))*scale;
   items.push({el:el,br:parseFloat(el.getAttribute("data-br")),m:m,
    sel:el.classList.contains("sel"),w:Math.min(est,170*scale),
@@ -1266,7 +1362,7 @@ function render(){
  if(!pos){renderMarkers();return;}
  if(!list.length){
   setCard("none"+yr+(nearest?nearest.d.name:""));
-  $("postbadge").className="postbadge";
+  $("postbadge").className="postbadge"; $("tastebadge").className="tastebadge";
   $("name").textContent="記録なし";
   $("sub").textContent=nearest?
    ("一番近いのは"+DIRS[Math.round(nearest.br/45)%8]+"へ"+fmtDist(nearest.m)):"";
@@ -1277,6 +1373,7 @@ function render(){
  var cur=curItem(), d=cur.d;
  setCard((d.id||d.name)+yr);
  $("postbadge").className="postbadge"+(d.posted?" show":"");
+ $("tastebadge").className="tastebadge"+(isTaste(d)?" show":"");
  $("name").textContent=d.name;
  /* AR画面下部は店名＋いいね・コメントへの直接リンクだけ（方角・距離は出さない） */
  setSubline(false);
@@ -1323,7 +1420,7 @@ window.onLocationError=function(msg){
  if(demo)return;
  if(overlayOpen()){pendingLocationError=msg;return;}
  setCard("denied");
- $("postbadge").className="postbadge";
+ $("postbadge").className="postbadge"; $("tastebadge").className="tastebadge";
  $("name").textContent="位置が分かりません";
  $("sub").textContent="設定で位置情報を許可してください";
  $("count").textContent="";
@@ -1356,7 +1453,7 @@ function exitDemo(){
  setDemoUI();
  pos=null; list=[]; nearest=null; anchorPos=null;
  setCard("wait");
- $("postbadge").className="postbadge";
+ $("postbadge").className="postbadge"; $("tastebadge").className="tastebadge";
  $("name").textContent="探しています…";
  $("sub").textContent="現在地を取得しています";
  $("count").textContent="";
@@ -1412,7 +1509,8 @@ function renderPostList(){
  }
  posts.forEach(function(p){
   var row=document.createElement("div"); row.className="postitem";
-  var pn=document.createElement("span"); pn.className="pn"; pn.textContent=p.name;
+  var pn=document.createElement("span"); pn.className="pn";
+  pn.textContent=(isTaste(p)?"味｜":"")+p.name+(isTaste(p)&&p.dish?"（"+p.dish+"）":"");
   var py=document.createElement("span"); py.className="py"; py.textContent=p.period;
   var del=document.createElement("button"); del.className="postdel"; del.textContent="削除";
   del.onclick=(function(id){return function(){deletePost(id);};})(p.id);
@@ -1450,6 +1548,37 @@ $("ddel").onclick=function(){
 };
 
 /* 投稿フォーム */
+var pfKind="place", pfSimilar=null;
+function renderPfKind(){
+ $("pfkindplace").className=(pfKind=="place"?"on":"");
+ $("pfkindtaste").className=(pfKind=="taste"?"on":"");
+ $("pftastefields").className=(pfKind=="taste"?"show":"");
+ $("pfcatrow").style.display=(pfKind=="taste"?"none":"");
+ $("pfdecadelabel").textContent=(pfKind=="taste"?"いつ頃食べていたか（必須）":"あった年代（必須）");
+ renderPfSimilar();
+}
+function renderPfSimilar(){
+ var st=$("pfsimstatus"); if(!st)return;
+ st.textContent=pfSimilar?
+  ("似た味の場所："+(pfSimilar.name||$("pfsimname").value.trim()||"場所")+
+   "（"+(pfSimilar.src=="map"?"地図で選んだ場所":"現在地")+"）")
+  :"付けなくても投稿できます。";
+ $("pfsimcur").className=(pfSimilar&&pfSimilar.src=="current"?"on":"");
+ $("pfsimmap").className=(pfSimilar&&pfSimilar.src=="map"?"on":"");
+}
+$("pfkindplace").onclick=function(){pfKind="place";postErr("");renderPfKind();};
+$("pfkindtaste").onclick=function(){pfKind="taste";postErr("");renderPfKind();};
+$("pfsimname").addEventListener("input",function(){
+ if(pfSimilar)pfSimilar.name=$("pfsimname").value.trim();
+ renderPfSimilar();
+});
+$("pfsimcur").onclick=function(){
+ if(!pos){postErr("現在地が取れていません。「地図で選ぶ」で場所を選んでください。");return;}
+ pfSimilar={name:$("pfsimname").value.trim(),lat:pos.lat,lon:pos.lon,src:"current"};
+ postErr(""); renderPfSimilar();
+};
+$("pfsimmap").onclick=function(){openPickMap("similar");};
+$("pfsimclear").onclick=function(){pfSimilar=null;renderPfSimilar();};
 var pfCert="自分で通っていた";
 $("pfcert0").onclick=function(){pfCert="自分で通っていた";
  $("pfcert0").className="on"; $("pfcert1").className="";};
@@ -1473,18 +1602,23 @@ function renderPostLoc(){
  }
 }
 $("pfmodecur").onclick=function(){pfLocMode="current";postErr("");renderPostLoc();};
-$("pfmodemap").onclick=function(){openPickMap();};
-$("pfpickagain").onclick=function(){openPickMap();};
+$("pfmodemap").onclick=function(){openPickMap("post");};
+$("pfpickagain").onclick=function(){openPickMap("post");};
 /* 地図で場所を選ぶ。確定するまでは pfPickTemp に置き、
    「この場所にする」で pfPicked に移す。やめたら元の決め方に戻る */
 var pickMap=null, pickMarker=null, pickMe=null, pfPickTemp=null;
 var AKITA_CENTER={lat:39.7167,lon:140.1201};
-function openPickMap(){
+var pickTarget="post";
+function openPickMap(target){
+ pickTarget=target||"post";
  if(typeof L==="undefined"){
-  postErr("地図を表示できません。通信環境を確認してください。");
+  if(pickTarget=="comment")socialMsg("地図を表示できません。通信環境を確認してください。");
+  else postErr("地図を表示できません。通信環境を確認してください。");
   return;
  }
- var start=pfPicked||pos||AKITA_CENTER;
+ var start=(pickTarget=="similar"&&pfSimilar)?pfSimilar:
+  (pickTarget=="comment"&&commentPlace)?commentPlace:
+  (pfPicked||pos||AKITA_CENTER);
  pfPickTemp={lat:start.lat,lon:start.lon};
  $("pickmapwrap").className="open";
  if(!pickMap){
@@ -1516,6 +1650,22 @@ function openPickMap(){
 }
 function closePickMap(confirmed){
  $("pickmapwrap").className="";
+ if(pickTarget=="similar"){
+  if(confirmed&&pfPickTemp){
+   pfSimilar={name:$("pfsimname").value.trim(),
+    lat:pfPickTemp.lat,lon:pfPickTemp.lon,src:"map"};
+   postErr("");
+  }
+  pfPickTemp=null; renderPfSimilar(); return;
+ }
+ if(pickTarget=="comment"){
+  if(confirmed&&pfPickTemp){
+   commentPlace={name:$("commentplacename").value.trim(),
+    lat:pfPickTemp.lat,lon:pfPickTemp.lon,src:"map"};
+   socialMsg("");
+  }
+  pfPickTemp=null; renderCommentPlace(); return;
+ }
  if(confirmed&&pfPickTemp){
   pfPicked={lat:pfPickTemp.lat,lon:pfPickTemp.lon};
   pfLocMode="map"; postErr("");
@@ -1535,7 +1685,9 @@ $("postopen").onclick=function(){
  $("postformbody").style.display="block";
  $("postdone").style.display="none";
  postErr("");
+ pfKind="place"; pfSimilar=null;
  pfLocMode="current"; pfPicked=null; pfPickTemp=null;
+ renderPfKind();
  renderPostLoc();
  showSheet("postform");
  $("postform").scrollTop=0;
@@ -1563,9 +1715,16 @@ function violates(texts){
  return false;
 }
 $("postsubmit").onclick=function(){
- var name=$("pfname").value.trim(), cat=$("pfcat").value,
+ var name=$("pfname").value.trim(),
+     cat=(pfKind=="taste"?"飲食・喫茶":$("pfcat").value),
      decade=$("pfdecade").value, loc=$("pfloc").value.trim(),
-     memo=$("pfmemo").value.trim();
+     memo=$("pfmemo").value.trim(),
+     dish=(pfKind=="taste"?$("pfdish").value.trim():""),
+     taste=(pfKind=="taste"?$("pftaste").value.trim():""),
+     simName=(pfKind=="taste"?$("pfsimname").value.trim():"");
+ var similar=null;
+ if(pfKind=="taste"&&pfSimilar)
+  similar={name:simName,lat:pfSimilar.lat,lon:pfSimilar.lon};
  var useMap=(pfLocMode=="map"&&pfPicked);
  if(pfLocMode=="map"&&!pfPicked){
   postErr("地図で場所を選んでください。");
@@ -1577,16 +1736,19 @@ $("postsubmit").onclick=function(){
  }
  var postLat=useMap?pfPicked.lat:pos.lat;
  var postLon=useMap?pfPicked.lon:pos.lon;
- if(name.length<2||!cat||!decade){
-  postErr("名前・業種・年代を入力してください（名前は2文字以上）。");
+ if(name.length<2||!cat||!decade||(pfKind=="taste"&&!dish)){
+  postErr(pfKind=="taste"?
+   "店名・料理名・食べていた年代を入力してください（店名は2文字以上）。"
+   :"名前・業種・年代を入力してください（名前は2文字以上）。");
   return;
  }
- if(violates([name,cat,loc,memo])){
+ if(violates([name,cat,loc,memo,dish,taste,simName])){
   postErr("禁止事項に触れる内容が含まれているため投稿できません。内容を見直してください。");
   return;
  }
  var y=parseInt(decade,10);
- var post={id:"p"+Date.now(),name:name,cat:cat,district:"投稿",
+ var post={id:"p"+Date.now(),kind:pfKind,dish:dish,taste:taste,similar:similar,
+  name:name,cat:cat,district:"投稿",
   loc:loc||(useMap?"地図で選んだ場所":"投稿した場所"),period:y+"年代",current:"",notes:memo,
   cert:pfCert,lat:postLat,lon:postLon,
   prec:useMap?"地図で選んだ場所":"投稿地点",locsrc:useMap?"map":"current",
@@ -1596,6 +1758,8 @@ $("postsubmit").onclick=function(){
    try{Android.setSetting("showposts","1");}catch(e){} renderToggle();}
   $("pfname").value=""; $("pfcat").value=""; $("pfdecade").value="";
   $("pfloc").value=""; $("pfmemo").value=""; postErr("");
+  $("pfdish").value=""; $("pftaste").value=""; $("pfsimname").value="";
+  pfKind="place"; pfSimilar=null; renderPfKind();
   pfLocMode="current"; pfPicked=null; renderPostLoc();
   renderPostList();
   rebuild(false);
@@ -1607,7 +1771,8 @@ $("postsubmit").onclick=function(){
  }
  if(serverUrl){
   $("postsubmit").disabled=true;
-  apiCall("post",{body:{device_id:deviceId,name:name,cat:cat,decade:y,
+  apiCall("post",{body:{device_id:deviceId,kind:pfKind,dish:dish,taste:taste,
+    similar:similar,name:name,cat:cat,decade:y,
     lat:postLat,lon:postLon,loc:loc,memo:memo,cert:pfCert,
     locsrc:useMap?"map":"current"}})
    .then(function(j){
@@ -1668,10 +1833,12 @@ function rangeCircle(map){
  return L.circle([pos.lat,pos.lon],{radius:radius,color:"rgba(228,87,61,.55)",
   weight:1,fillColor:"#e4573d",fillOpacity:.05,interactive:false}).addTo(map);
 }
-function pinStyle(sel,big,posted){
+function pinStyle(sel,big,posted,taste){
  if(sel)return {radius:big?10:7,color:"#fff",weight:2.5,
   fillColor:"#e4573d",fillOpacity:.95};
- /* 投稿は薄い朱色＋濃い縁で、既存データ（白）と選択中（濃い朱色・大）と区別する */
+ /* 味の思い出は山吹色、投稿は薄い朱色＋濃い縁で、既存データ（白）と区別する */
+ if(taste)return {radius:big?8:5,color:"#6b4305",weight:1.6,
+  fillColor:"#f2b04e",fillOpacity:.95};
  if(posted)return {radius:big?8:5,color:"#7a2415",weight:1.6,
   fillColor:"#f59a7d",fillOpacity:.95};
  return {radius:big?6:4,color:"rgba(20,20,24,.85)",weight:1.2,
@@ -1684,21 +1851,21 @@ function buildPins(map,big){
   if(cur.d.id)inList[cur.d.id]=true;
   var sel=(i===idx&&!detailOverride);
   var pin=L.circleMarker([cur.d.lat,cur.d.lon],
-   Object.assign(pinStyle(sel,big,!!cur.d.posted),
+   Object.assign(pinStyle(sel,big,!!cur.d.posted,isTaste(cur.d)),
     {bubblingMouseEvents:false,interactive:big}));
   if(big){
    pin.on("click",(function(k){return function(){
     detailOverride=null; idx=k; render(); closeBigMap(false); fillDetail(); showSheet("detail");
    };})(i));
   }
-  pin.addTo(group); pins.push({pin:pin,i:i,posted:!!cur.d.posted});
+  pin.addTo(group); pins.push({pin:pin,i:i,posted:!!cur.d.posted,taste:isTaste(cur.d)});
  });
  if(big){
   /* 検索範囲（距離・年代）の外にある投稿も、大きな地図では常に出す */
   allPosts().forEach(function(d){
    if(d.id&&inList[d.id])return;
    var pin=L.circleMarker([d.lat,d.lon],
-    Object.assign(pinStyle(false,true,true),
+    Object.assign(pinStyle(false,true,true,isTaste(d)),
      {bubblingMouseEvents:false,interactive:true}));
    pin.on("click",(function(dd){return function(){
     detailOverride={d:dd,
@@ -1706,7 +1873,7 @@ function buildPins(map,big){
      br:bearing(pos.lat,pos.lon,dd.lat,dd.lon)};
     closeBigMap(false); fillDetail(); showSheet("detail");
    };})(d));
-   pin.addTo(group); pins.push({pin:pin,i:-1,posted:true});
+   pin.addTo(group); pins.push({pin:pin,i:-1,posted:true,taste:isTaste(d)});
   });
  }
  return {group:group,pins:pins};
@@ -1734,7 +1901,7 @@ function ensureBigMap(){
 }
 function restylePins(pins,big){
  pins.forEach(function(e){
-  e.pin.setStyle(pinStyle(e.i>=0&&e.i===idx&&!detailOverride,big,e.posted));
+  e.pin.setStyle(pinStyle(e.i>=0&&e.i===idx&&!detailOverride,big,e.posted,e.taste));
  });
 }
 function updateMaps(){
@@ -1748,7 +1915,7 @@ function updateMaps(){
  miniRange.setLatLng([pos.lat,pos.lon]); miniRange.setRadius(radius);
  var sig=yr+"|"+radius+"|"+(showPosts?1:0)+"|"+
   list.map(function(c){return c.d.id||c.d.name;}).join(",")+"|P:"+
-  allPosts().map(function(d){return (d.id||d.name)+"@"+d.lat+","+d.lon;}).join(",");
+  allPosts().map(function(d){return (d.id||d.name)+(isTaste(d)?"味":"")+"@"+d.lat+","+d.lon;}).join(",");
  if(sig!==mapSig){
   mapSig=sig;
   if(miniPins)miniMap.removeLayer(miniPins.group);
@@ -1792,6 +1959,7 @@ function openBigMap(){
  updateMaps();
  setTimeout(function(){
   bigMap.invalidateSize();
+  if(focusTarget){showFocusPin();return;}
   var pts=[[pos.lat,pos.lon]]
    .concat(list.map(function(c){return [c.d.lat,c.d.lon];}))
    /* 投稿も収まる範囲に合わせる。ただし10kmより遠い投稿まで入れると
@@ -1807,12 +1975,47 @@ function openBigMap(){
  },60);
 }
 function closeBigMap(resume){
+ focusTarget=null;
  $("bigmapwrap").className="";
  if(resume!==false)resumeAR();
 }
-$("minimapwrap").onclick=openBigMap;
+$("minimapwrap").onclick=function(){focusTarget=null;openBigMap();};
 $("bigmapclose").onclick=function(){closeBigMap();};
 
+/* 地図リンク用: 大きな地図を開いて指定のピンを見せる。
+   詳細・コメント画面は下に残るので、閉じれば元の画面に戻る */
+var focusPin=null, focusTarget=null;
+function openMapAt(lat,lon,label){
+ if(typeof L==="undefined")return;
+ focusTarget={lat:lat,lon:lon,label:label||"場所"};
+ if(!pos){
+  /* 現在地がなくても、リンク先の場所だけは地図で見せる */
+  tileLoaded=false; tileFailed=false; renderMapNote();
+  $("bigmapwrap").className="open";
+  if(!bigMap){
+   bigMap=L.map("bigmap",{zoomControl:true,attributionControl:true,
+    renderer:L.canvas({padding:.5,tolerance:12})});
+   bigMap.attributionControl.setPrefix(false);
+   tileLayer().addTo(bigMap);
+  }
+  setTimeout(function(){
+   bigMap.invalidateSize();
+   showFocusPin();
+  },60);
+  return;
+ }
+ openBigMap();
+}
+function showFocusPin(){
+ if(!bigMap||!focusTarget)return;
+ if(focusPin){bigMap.removeLayer(focusPin);focusPin=null;}
+ focusPin=L.marker([focusTarget.lat,focusTarget.lon],
+  {icon:L.divIcon({className:"",html:'<div class="pickpin"></div>',
+   iconSize:[26,26],iconAnchor:[13,24]})}).addTo(bigMap);
+ focusPin.bindTooltip(focusTarget.label,{permanent:true,direction:"top",
+  offset:[0,-24]}).openTooltip();
+ bigMap.setView([focusTarget.lat,focusTarget.lon],17);
+}
 function openDetail(){
  if(!curItem())return;
  fillDetail(); showSheet("detail");
@@ -1876,7 +2079,47 @@ window.onresize=function(){
  if(pickMap)pickMap.invalidateSize();};
 /* いいね（AR画面上）とコメント（専用画面）。
    共有サーバー設定時はサーバーへ、未設定（または自分の端末内投稿）は端末内に保存する */
-var commentData=null, commentReturnDetail=false;
+var commentData=null, commentReturnDetail=false, commentPlace=null;
+function renderCommentPlace(){
+ var btn=$("commentplacebtn"), panel=$("commentplacepanel");
+ if(!btn)return;
+ btn.className=commentPlace?"on":"";
+ btn.setAttribute("aria-pressed",commentPlace?"true":"false");
+ btn.textContent=commentPlace?"場所付き":"場所を付ける";
+ $("commentplacestatus").textContent=commentPlace?
+  ("付ける場所："+(commentPlace.name||$("commentplacename").value.trim()||"場所")+
+   "（"+(commentPlace.src=="map"?"地図で選んだ場所":"現在地")+"）")
+  :"場所はまだ付いていません。";
+ $("commentplacecur").className=(commentPlace&&commentPlace.src=="current"?"on":"");
+ $("commentplacemap").className=(commentPlace&&commentPlace.src=="map"?"on":"");
+}
+$("commentplacebtn").onclick=function(){
+ var panel=$("commentplacepanel");
+ panel.className=(panel.className.indexOf("show")>=0)?"placepanel":"placepanel show";
+ renderCommentPlace();
+};
+$("commentplacename").addEventListener("input",function(){
+ if(commentPlace)commentPlace.name=$("commentplacename").value.trim();
+ renderCommentPlace();
+});
+$("commentplacecur").onclick=function(){
+ if(!pos){socialMsg("現在地が取れていません。「地図で選ぶ」で場所を選んでください。");return;}
+ commentPlace={name:$("commentplacename").value.trim(),
+  lat:pos.lat,lon:pos.lon,src:"current"};
+ socialMsg(""); renderCommentPlace();
+};
+$("commentplacemap").onclick=function(){openPickMap("comment");};
+$("commentplaceclear").onclick=function(){
+ commentPlace=null; renderCommentPlace();
+};
+function replyPlaceOf(r){
+ if(!r)return null;
+ var src=r.place||r;
+ var la=+(src.lat!==undefined?src.lat:src.place_lat);
+ var lo=+(src.lon!==undefined?src.lon:src.place_lon);
+ if(!isFinite(la)||!isFinite(lo))return null;
+ return {name:src.name||src.place_name||"場所",lat:la,lon:lo};
+}
 function socialMsg(msg){
  var e=$("commentmsg"); if(!e)return;
  e.textContent=msg||"";
@@ -1906,7 +2149,18 @@ function renderReplies(replies){
  }
  replies.forEach(function(r){
   var el=document.createElement("div"); el.className="replyitem";
-  el.textContent=r.body;
+  el.appendChild(document.createTextNode(r.body));
+  var rp=replyPlaceOf(r);
+  if(rp){
+   el.appendChild(document.createElement("br"));
+   var pb=document.createElement("button"); pb.className="replyplace";
+   pb.innerHTML='<svg class="memoicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+   pb.appendChild(document.createTextNode(rp.name+"（地図で見る）"));
+   pb.onclick=(function(pl){return function(){
+    openMapAt(pl.lat,pl.lon,pl.name);
+   };})(rp);
+   el.appendChild(pb);
+  }
   if(r.created_at){
    var sm=document.createElement("small");
    sm.textContent=String(r.created_at).slice(0,16);
@@ -1924,8 +2178,11 @@ function openComments(d){
  commentReturnDetail=(openSheet=="detail");
  commentOpen=true;
  $("backdrop").className="open";
- $("ctitle").textContent=d.name;
+ $("ctitle").textContent=d.name+(isTaste(d)&&d.dish?"（"+d.dish+"）":"");
  $("replyinput").value="";
+ commentPlace=null; $("commentplacename").value="";
+ $("commentplacepanel").className="placepanel";
+ renderCommentPlace();
  socialMsg("");
  renderCommentCounts(d);
  $("commentsheet").className="open";
@@ -2024,19 +2281,24 @@ $("replysend").onclick=function(){
  var d=commentData; if(!d)return;
  var body=$("replyinput").value.trim();
  if(!body){socialMsg("コメントを入力してください。");return;}
- if(violates([body])){
+ var placeName=$("commentplacename").value.trim();
+ var place=commentPlace?
+  {name:placeName,lat:commentPlace.lat,lon:commentPlace.lon}:null;
+ if(violates([body,placeName])){
   socialMsg("禁止事項に触れる内容が含まれているため投稿できません。内容を見直してください。");
   return;
  }
  if(usesServerSocial(d)){
   $("replysend").disabled=true;
   var replyAction=isCurated(d)?"place_reply":"reply";
-  var replyBody=isCurated(d)?{place_key:d.id,place_name:d.name,device_id:deviceId,body:body}
-                            :{post_id:d.server_id,device_id:deviceId,body:body};
+  var replyBody=isCurated(d)?{place_key:d.id,place_name:d.name,device_id:deviceId,body:body,place:place}
+                            :{post_id:d.server_id,device_id:deviceId,body:body,place:place};
   apiCall(replyAction,{body:replyBody})
    .then(function(j){
     $("replysend").disabled=false;
     $("replyinput").value="";
+    commentPlace=null; $("commentplacename").value="";
+    $("commentplacepanel").className="placepanel"; renderCommentPlace();
     if(j.status==="published"){
      socialMsg("");
      loadReplies(d);
@@ -2050,9 +2312,12 @@ $("replysend").onclick=function(){
    });
  }else{
   var so=socialOf(d.id);
-  so.replies.push({body:body,created_at:new Date().toISOString().slice(0,16).replace("T"," ")});
+  so.replies.push({body:body,place:place,
+   created_at:new Date().toISOString().slice(0,16).replace("T"," ")});
   saveSocial();
   $("replyinput").value="";
+  commentPlace=null; $("commentplacename").value="";
+  $("commentplacepanel").className="placepanel"; renderCommentPlace();
   renderReplies(so.replies);
   renderCommentCounts(d);
   $("replylist").scrollTop=$("replylist").scrollHeight;
