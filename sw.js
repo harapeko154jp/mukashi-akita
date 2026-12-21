@@ -3,7 +3,7 @@
    Leaflet同梱ファイルはキャッシュ対象に入れる。
    画面(index)はネットワーク優先で、更新が確実に届くようにする。
    オフライン時はキャッシュで開く。 */
-var CACHE = "mukashi-web-v25";
+var CACHE = "mukashi-web-v26";
 var ASSETS = ["./", "index.html", "data.json", "manifest.webmanifest",
               "leaflet.css", "leaflet.js",
               "icon-180.png", "icon-192.png", "icon-512.png"];
